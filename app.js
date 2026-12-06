@@ -1,6 +1,7 @@
 (function () {
   const FX = window.FX || new Proxy({}, { get: () => () => {} }); // fx.js opsional
   const ATT = window.ATT || { fl: () => '', state: () => ({ loading: 0, ok: 0, bad: 0 }), take: () => [], restore() {}, clear() {}, forget() {}, imgCount: () => 0, pack: async ms => ms.map(x => ({ role: x.r === 'user' ? 'user' : 'assistant', content: x.c })) }; // files.js opsional
+  const OUT = window.OUT || { pre: t => t, post: h => h, strip: t => t }; // outfile.js opsional (kartu unduh file)
   const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
   const q = $('#q'), msgs = $('#msgs'), view = $('#view');
   const KEY = 'slate:v2';
@@ -15,12 +16,12 @@
   };
   const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'); // kutip ikut di-escape agar tidak bisa menyuntik atribut di href
   const toast = t => { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), 1800); };
-  ATT.toast = toast;
+  ATT.toast = toast; OUT.toast = toast;
   const copy = t => (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast('Tersalin'), () => toast('Gagal menyalin'));
   const inl = s => s.replace(/(^|[^`])`([^`\n]+)`/g, '$1<code>$2</code>').replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>').replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
   const isRow = l => /^\s*\|.+\|\s*$/.test(l);
   function md(t) {
-    return esc(t).split(/(```[\s\S]*?(?:```|$))/).map(p => {
+    return OUT.post(esc(OUT.pre(t)).split(/(```[\s\S]*?(?:```|$))/).map(p => {
       if (p.startsWith('```')) return '<pre><button class="cp" data-cp>Salin</button><code>' + p.replace(/^```\w*\n?/, '').replace(/```$/, '') + '</code></pre>';
       const L = p.split('\n'), o = [];
       for (let i = 0; i < L.length; i++) {
@@ -33,7 +34,7 @@
         o.push(inl(L[i].replace(/^#{1,3}\s+(.*)$/, '<b class="h">$1</b>').replace(/^\s*[-*]\s+/, '\u2022 ')));
       }
       return o.join('\n');
-    }).join('');
+    }).join(''));
   }
   const SV = {
     copy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>',
@@ -56,7 +57,7 @@
     a.onclick = e => {
       const b = e.target.closest('button'); if (!b) return; const k = b.dataset.a;
       if (k === 'copy') copy(text);
-      else if (k === 'spk') { if (!window.speechSynthesis) return toast('Pembaca suara tidak didukung di perangkat ini'); speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text.replace(/[*`#]/g, '')); u.lang = 'id-ID'; speechSynthesis.speak(u); }
+      else if (k === 'spk') { if (!window.speechSynthesis) return toast('Pembaca suara tidak didukung di perangkat ini'); speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(OUT.strip(text).replace(/[*`#]/g, '')); u.lang = 'id-ID'; speechSynthesis.speak(u); }
       else if (k === 'dl') dl(el.__g);
       else if (k === 'rg') regen();
       else if (k === 'edit') editLast();
