@@ -1,0 +1,129 @@
+(function () {
+  const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+  const q = $('#q'), msgs = $('#msgs'), view = $('#view');
+  const KEY = 'slate:v2';
+  let chats = [], cur = null, mode = 'chat', style = '', ac = null, busy = false;
+  try { chats = JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (e) { chats = []; }
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(chats.slice(0, 50))); } catch (e) {} };
+  const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const toast = t => { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), 1800); };
+  const copy = t => (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast('Tersalin'), () => toast('Gagal menyalin'));
+  function md(t) {
+    return esc(t)
+      .replace(/```(\w*)\n?([\s\S]*?)(```|$)/g, (m, l, c) => '<pre><button class="cp" data-cp>Salin</button><code>' + c + '</code></pre>')
+      .replace(/(^|[^`])`([^`\n]+)`/g, '$1<code>$2</code>')
+      .replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>');
+  }
+  const SV = {
+    copy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>',
+    spk: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4zM15.5 8.5a5 5 0 0 1 0 7"/></svg>',
+    rg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>',
+    x: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>',
+    chat: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>'
+  };
+  const greet = () => { const h = new Date().getHours(); return 'Selamat ' + (h < 11 ? 'pagi' : h < 15 ? 'siang' : h < 18 ? 'sore' : 'malam') + ', aku Slate'; };
+  const EX = ['Jelaskan blockchain dengan sederhana', 'Buatkan jadwal belajar 1 minggu', 'Beri 5 tips fokus kerja'];
+
+  function bubble(role, html) { const d = document.createElement('div'); d.className = 'm ' + (role === 'user' ? 'u' : 'a'); d.innerHTML = html; msgs.appendChild(d); msgs.scrollTop = msgs.scrollHeight; return d; }
+  function actions(el, text, last) {
+    el.querySelector('.acts')?.remove();
+    const a = document.createElement('div'); a.className = 'acts';
+    a.innerHTML = '<button data-a="copy" aria-label="Salin">' + SV.copy + '</button><button data-a="spk" aria-label="Bacakan">' + SV.spk + '</button>' +
+      (last ? '<button class="rg" data-a="rg" aria-label="Ulangi">' + SV.rg + '</button><button data-a="Lanjutkan">Lanjutkan</button><button data-a="Lebih singkat">Lebih singkat</button><button data-a="Beri contoh">Beri contoh</button>' : '');
+    a.onclick = e => {
+      const b = e.target.closest('button'); if (!b) return; const k = b.dataset.a;
+      if (k === 'copy') copy(text);
+      else if (k === 'spk') { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text.replace(/[*`#]/g, '')); u.lang = 'id-ID'; speechSynthesis.speak(u); }
+      else if (k === 'rg') regen();
+      else send(k);
+    };
+    el.appendChild(a);
+  }
+  function render() {
+    msgs.innerHTML = ''; const m = cur ? cur.m : [];
+    view.classList.toggle('fresh', !m.length);
+    $('#ttl').textContent = cur ? cur.t : '';
+    if (!m.length) {
+      msgs.innerHTML = '<div class="empty"><div class="eh"><div class="logo"><img src="assets/icon.png" alt="" class="lg"></div><b class="hi">' + greet() + '</b></div></div>';
+      $('#exs').innerHTML = mode === 'chat' ? EX.map(t => '<button class="chip">' + t + '</button>').join('') : '';
+    } else {
+      $('#exs').innerHTML = '';
+      m.forEach((x, i) => { const el = bubble(x.r, x.r === 'user' ? esc(x.c) : md(x.c)); if (x.r !== 'user') actions(el, x.c, i === m.length - 1); });
+    }
+    list();
+  }
+  function list() {
+    const f = ($('#hq').value || '').toLowerCase(), hl = $('#hl');
+    const items = chats.filter(c => c.t.toLowerCase().includes(f));
+    if (!items.length) { hl.innerHTML = '<p class="note">' + (chats.length ? 'Tidak ditemukan.' : 'Belum ada riwayat. Mulai chat dan percakapan akan tersimpan di sini.') + '</p>'; return; }
+    hl.innerHTML = '';
+    items.forEach(c => {
+      const d = document.createElement('div'); d.className = 'hit' + (cur && cur.id === c.id ? ' on' : '');
+      d.innerHTML = '<span class="e">' + SV.chat + '</span><div><b></b></div><span class="ha"><button aria-label="Hapus">' + SV.x + '</button></span>';
+      d.querySelector('b').textContent = c.t;
+      d.onclick = e => { if (e.target.closest('.ha')) { chats = chats.filter(z => z.id !== c.id); save(); if (cur && cur.id === c.id) cur = null; render(); return; } if (busy) return; cur = c; render(); nav(false); };
+      hl.appendChild(d);
+    });
+  }
+  function nav(open) { if (innerWidth <= 760) document.body.classList.toggle('nav-open', open); else document.body.classList.toggle('nosb', !open); }
+  function newChat() { if (ac) ac.abort(); cur = null; q.value = ''; render(); nav(false); }
+
+  async function ask() {
+    const el = bubble('a', '<span class="dots"><span></span><span></span><span></span></span>');
+    busy = true; document.body.classList.add('busy'); ac = new AbortController(); let out = '';
+    try {
+      const r = await fetch('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ac.signal,
+        body: JSON.stringify({ mode, style, messages: cur.m.map(x => ({ role: x.r === 'user' ? 'user' : 'assistant', content: x.c })) }) });
+      if (!r.ok) { let e = ''; try { e = (await r.json()).error; } catch (_) {} throw new Error(e || 'Kode ' + r.status); }
+      const rd = r.body.getReader(), dc = new TextDecoder(); let buf = '';
+      for (;;) {
+        const { done, value } = await rd.read(); if (done) break;
+        buf += dc.decode(value, { stream: true }); let i;
+        while ((i = buf.indexOf('\n')) >= 0) {
+          const ln = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
+          if (!ln.startsWith('data:')) continue; const d = ln.slice(5).trim(); if (d === '[DONE]') continue;
+          try { const t = JSON.parse(d).choices[0].delta.content; if (t) { out += t; el.innerHTML = md(out); msgs.scrollTop = msgs.scrollHeight; } } catch (_) {}
+        }
+      }
+      if (!out) throw new Error('Jawaban kosong');
+    } catch (e) {
+      if (e.name === 'AbortError') { if (!out) el.remove(); }
+      else { out = out || 'Gagal: ' + e.message; el.innerHTML = esc(out); }
+    }
+    busy = false; document.body.classList.remove('busy');
+    if (out && cur) { cur.m.push({ r: 'a', c: out }); save(); actions(el, out, true); }
+  }
+  function send(text) {
+    text = (text || '').trim(); if (!text || busy) return;
+    if (!cur) { cur = { id: Date.now(), t: text.slice(0, 40), m: [] }; chats.unshift(cur); }
+    if (!cur.m.length) view.classList.remove('fresh');
+    msgs.querySelector('.empty')?.remove(); $('#exs').innerHTML = ''; $('#ttl').textContent = cur.t;
+    $$('.acts .rg,.acts [data-a="Lanjutkan"],.acts [data-a="Lebih singkat"],.acts [data-a="Beri contoh"]').forEach(b => b.remove());
+    cur.m.push({ r: 'user', c: text }); save(); bubble('user', esc(text)); q.value = ''; q.style.height = ''; list(); ask();
+  }
+  function regen() { if (busy || !cur) return; if (cur.m.at(-1).r !== 'user') cur.m.pop(); msgs.lastElementChild?.remove(); save(); ask(); }
+
+  q.oninput = () => { q.style.height = 'auto'; q.style.height = Math.min(q.scrollHeight, 220) + 'px'; };
+  q.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && innerWidth > 760) { e.preventDefault(); send(q.value); } };
+  $('#go').onclick = () => busy ? ac.abort() : send(q.value);
+  $('#nc2').onclick = $('#clr').onclick = newChat;
+  $('#hbtn').onclick = () => nav(true); $('#sbc').onclick = $('#scrim').onclick = () => nav(false);
+  $('#kb2').onclick = () => $('#hq').focus();
+  $('#hq').oninput = list;
+  $('#exs').onclick = e => { const c = e.target.closest('.chip'); if (c) send(c.textContent); };
+  $('#opts').onclick = e => { const c = e.target.closest('.chip'); if (!c) return; const on = c.classList.contains('on'); $$('#opts .chip').forEach(x => x.classList.remove('on')); if (!on) c.classList.add('on'); style = on ? '' : c.textContent; };
+  $('#mode').onclick = e => { e.stopPropagation(); const o = $('#mm').classList.toggle('on'); $('#mode').setAttribute('aria-expanded', o); };
+  $('#mm').onclick = e => { const b = e.target.closest('.mi'); if (!b) return; $$('.mi').forEach(x => x.classList.remove('on')); b.classList.add('on'); mode = b.dataset.id; $('#mn').textContent = b.textContent; $('#mm').classList.remove('on'); if (!cur || !cur.m.length) render(); };
+  document.addEventListener('click', e => { if (!e.target.closest('.mw')) $('#mm').classList.remove('on'); const c = e.target.closest('[data-cp]'); if (c) copy(c.parentElement.querySelector('code').textContent); });
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition; let rec = null;
+  $('#mic').onclick = () => {
+    if (!SR) return toast('Mikrofon tidak didukung di perangkat ini');
+    if (rec) { rec.stop(); return; }
+    rec = new SR(); rec.lang = 'id-ID'; rec.interimResults = true; $('#mic').classList.add('rec');
+    rec.onresult = e => { q.value = [...e.results].map(r => r[0].transcript).join(''); q.oninput(); };
+    rec.onend = rec.onerror = () => { $('#mic').classList.remove('rec'); rec = null; };
+    rec.start();
+  };
+  if (innerWidth > 760) document.body.classList.remove('nosb');
+  render();
+})();
