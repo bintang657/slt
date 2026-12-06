@@ -111,6 +111,7 @@
     }
     busy = false; document.body.classList.remove('busy');
     if (out && cur) { cur.m.push({ r: 'a', c: out }); save(); actions(el, out, true); }
+    LQ.scan(msgs);
   }
   function send(text) {
     text = (text || '').trim(); if (!text || busy) return;
@@ -153,25 +154,53 @@
     rec.onend = rec.onerror = () => { $('#mic').classList.remove('rec'); rec = null; };
     rec.start();
   };
-  // cadangan untuk WebView lama tanpa @property: putar sudut lewat JS
-  if (!(window.CSS && CSS.registerProperty)) {
-    document.documentElement.classList.add('noprop');
-    const t0 = performance.now(); (function tick(t) { document.documentElement.style.setProperty('--a', (((t - t0) / 4600) % 1 * 360).toFixed(1) + 'deg'); requestAnimationFrame(tick); })(t0);
-  }
-  // riak sentuhan halus pada tombol
-  document.addEventListener('pointerdown', e => {
-    const t = e.target.closest('.chip,.ic,.mi,.hit,.btn'); if (!t) return;
-    const r = t.getBoundingClientRect(), d = document.createElement('span'); d.className = 'rp';
-    d.style.left = (e.clientX - r.left) + 'px'; d.style.top = (e.clientY - r.top) + 'px';
-    t.appendChild(d); setTimeout(() => d.remove(), 800);
-  }, { passive: true });
-  // cahaya tepi tombol: lapisan berputar (GPU) di dalam cincin bermasker
-  const EDGE = '.chip,.ic,.mode,.cbox';
-  const ro = window.ResizeObserver ? new ResizeObserver(es => es.forEach(en => { const g = en.target.querySelector(':scope>.eg'); if (g) g.style.setProperty('--s', Math.ceil(Math.hypot(en.contentRect.width, en.contentRect.height) + 6) + 'px'); })) : null;
-  function edge(el) { if (el.__eg) return; el.__eg = 1; const g = document.createElement('span'); g.className = 'eg'; g.setAttribute('aria-hidden', 'true'); g.innerHTML = '<i class="ei"></i>'; el.appendChild(g); if (ro) ro.observe(el); else g.style.setProperty('--s', '420px'); }
-  function scan(r) { if (r.matches && r.matches(EDGE)) edge(r); if (r.querySelectorAll) r.querySelectorAll(EDGE).forEach(edge); }
-  scan(document.body);
-  new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => { if (n.nodeType === 1) scan(n); }))).observe(document.body, { childList: true, subtree: true });
+  // ===== Liquid Glass: pembiasan SVG (feDisplacementMap) + backdrop-filter =====
+  // Chromium/WebView menampilkan pembiasan penuh; browser lain memakai kaca buram (fallback CSS).
+  const LQ = (function () {
+    const SEL = '#nav,.cbox,#hbtn,#clr,.pbox,#toast,.m,#exs .chip';
+    if (!/Chrome\/\d+/.test(navigator.userAgent)) return { scan() {} };
+    const NS = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(NS, 'svg'); svg.setAttribute('width', '0'); svg.setAttribute('height', '0'); svg.setAttribute('aria-hidden', 'true'); svg.style.cssText = 'position:absolute;pointer-events:none';
+    const defs = document.createElementNS(NS, 'defs'); svg.appendChild(defs); document.body.appendChild(svg);
+    const cache = new Map();
+    function mapURL(w, h, r, b) {
+      const s = Math.min(1, 280 / Math.max(w, h)), cw = Math.max(2, Math.round(w * s)), ch = Math.max(2, Math.round(h * s));
+      const rs = Math.min(r * s, Math.min(cw, ch) / 2), bs = Math.max(1, Math.min(b * s, Math.min(cw, ch) / 2));
+      const c = document.createElement('canvas'); c.width = cw; c.height = ch;
+      const g = c.getContext('2d'), im = g.createImageData(cw, ch), d = im.data, hx = cw / 2, hy = ch / 2;
+      for (let j = 0; j < ch; j++) for (let i = 0; i < cw; i++) {
+        const X = i + .5 - hx, Y = j + .5 - hy, ax = Math.abs(X) - (hx - rs), ay = Math.abs(Y) - (hy - rs), sx = X < 0 ? -1 : 1, sy = Y < 0 ? -1 : 1;
+        let nx, ny, sd;
+        if (ax > 0 && ay > 0) { const l = Math.hypot(ax, ay); nx = ax / l * sx; ny = ay / l * sy; sd = l - rs; }
+        else if (ax > ay) { nx = sx; ny = 0; sd = ax - rs; } else { nx = 0; ny = sy; sd = ay - rs; }
+        const t = -sd / bs, k = (j * cw + i) * 4; let rr = 128, gg = 128;
+        if (t < 1) { const u = 1 - Math.max(0, t), m = 1 - Math.pow(1 - u * u * u * u, .25); rr = 128 - nx * m * 127; gg = 128 - ny * m * 127; }
+        d[k] = rr; d[k + 1] = gg; d[k + 2] = 128; d[k + 3] = 255;
+      }
+      g.putImageData(im, 0, 0); return c.toDataURL();
+    }
+    function filterId(w, h, r) {
+      const key = w + 'x' + h + 'x' + r; if (cache.has(key)) return cache.get(key);
+      const id = 'lq' + cache.size, b = Math.min(18, Math.min(w, h) / 2 * .85), S = b * 1.9, u = mapURL(w, h, r, b);
+      const ch = (sc, m, n) => '<feDisplacementMap in="SourceGraphic" in2="m" scale="' + sc + '" xChannelSelector="R" yChannelSelector="G"/><feColorMatrix type="matrix" values="' + m + '" result="' + n + '"/>';
+      defs.insertAdjacentHTML('beforeend', '<filter id="' + id + '" x="0" y="0" width="' + w + '" height="' + h + '" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB"><feImage href="' + u + '" x="0" y="0" width="' + w + '" height="' + h + '" preserveAspectRatio="none" result="m"/>' +
+        ch(S, '1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0', 'cr') + ch(S * .94, '0 0 0 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 1 0', 'cg') + ch(S * .88, '0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 0 0 1 0', 'cb') +
+        '<feBlend in="cr" in2="cg" mode="screen" result="rg"/><feBlend in="rg" in2="cb" mode="screen"/></filter>');
+      cache.set(key, id); return id;
+    }
+    function apply(el) {
+      if (document.body.classList.contains('busy') && el.classList.contains('a')) return; // gelembung yang sedang mengetik
+      const r = el.getBoundingClientRect(), w = Math.round(r.width), h = Math.round(r.height); if (w < 8 || h < 8) return;
+      const rad = Math.min(parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0, w / 2, h / 2);
+      el.style.setProperty('--lqf', 'url(#' + filterId(w, h, Math.round(rad)) + ')');
+    }
+    const ro = new ResizeObserver(es => es.forEach(e => apply(e.target)));
+    function add(el) { if (el.__lq) return; el.__lq = 1; ro.observe(el); apply(el); }
+    function scan(r) { if (r.matches && r.matches(SEL)) add(r); if (r.querySelectorAll) r.querySelectorAll(SEL).forEach(add); }
+    scan(document.body);
+    new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => { if (n.nodeType === 1) scan(n); }))).observe(document.body, { childList: true, subtree: true });
+    return { scan(r) { r.querySelectorAll(SEL).forEach(apply); } };
+  })();
   // palet "Cari alat" (Ctrl K)
   const pal = $('#pal'), pq = $('#pq'), pl = $('#pl'); let pi = 0, pItems = [];
   function palRender() {
