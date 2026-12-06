@@ -228,15 +228,21 @@
   const initial = n => (n || 'S').trim().charAt(0).toUpperCase() || 'S';
   function setName(n) { $('#pn').textContent = n || 'Pengguna'; $('#av').textContent = initial(n); }
   const netErr = e => e.status ? e.message : 'Tidak bisa terhubung ke server. Periksa koneksi internet.';
+  const lget = k => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } };
   function authView(m) {
-    amode = m; $$('#auth [data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === m));
-    $('#anw').hidden = m !== 'register'; $('#aok').textContent = m === 'login' ? 'Masuk' : 'Buat akun';
-    $('#apw').autocomplete = m === 'login' ? 'current-password' : 'new-password'; $('#aerr').textContent = '';
-    $('#atx').textContent = m === 'login' ? 'Masuk untuk melanjutkan percakapanmu di perangkat mana pun.' : 'Akunmu menyimpan riwayat chat dengan aman di server.';
+    amode = m; const L = m === 'login';
+    $('#anw').hidden = L; $('#apw2w').hidden = L; $('#atw').hidden = L; $('#arw').hidden = !L;
+    $('#apair').classList.toggle('two', !L); $('#apw2').value = '';
+    $('#att').innerHTML = L ? 'Selamat <em>Datang</em>' : 'Buat <em>Akun</em>';
+    $('#aokt').textContent = L ? 'Masuk' : 'Buat akun';
+    $('#apw').autocomplete = L ? 'current-password' : 'new-password'; $('#apw').placeholder = L ? 'Minimal 8 karakter' : 'Min. 8 karakter'; $('#aerr').textContent = '';
+    $('#atx').textContent = L ? 'Masuk untuk melanjutkan percakapanmu di perangkat mana pun.' : 'Akunmu menyimpan riwayat chat dengan aman di server.';
+    $('#aswt').textContent = L ? 'Belum punya akun?' : 'Sudah punya akun?'; $('#aswb').textContent = L ? 'Daftar' : 'Masuk'; $('#aswb').dataset.tab = L ? 'register' : 'login';
+    if (L) { const em = lget('slate:em'); if (em && !$('#aem').value) $('#aem').value = em; $('#arm').checked = !!em; }
   }
   function showAuth(msg) {
     if (user) { user = null; KEY = ''; chats = []; cur = null; dirty.clear(); render(); setName(''); $('#ps').textContent = 'Atur & preferensi'; }
-    acc.classList.remove('on'); au.classList.remove('ld'); au.classList.add('on'); authView(amode); if (msg) $('#aerr').textContent = msg;
+    vxReset(); acc.classList.remove('on'); au.classList.remove('ld'); au.classList.add('on'); authView(amode); if (msg) $('#aerr').textContent = msg;
   }
   async function start(u, offline) {
     user = u; KEY = OLD + ':' + u.id; setName(u.name); $('#ps').textContent = u.email; lsSet('slate:last', u);
@@ -267,13 +273,74 @@
       if (last) start(last, true); else showAuth('Tidak bisa terhubung ke server. Periksa koneksi internet.');
     }
   }
-  $$('#auth [data-tab]').forEach(b => b.onclick = () => authView(b.dataset.tab));
+  let tbusy = false, vxA = [];
+  const PI = Math.PI, RC = 14, noMotion = () => !Element.prototype.animate || matchMedia('(prefers-reduced-motion:reduce)').matches;
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  const done = a => new Promise(r => { a.onfinish = r; a.oncancel = r; });
+  function vxReset() { vxA.forEach(x => { try { x.cancel(); } catch (e) {} }); vxA = []; $('#lcard').classList.remove('vx'); tbusy = false; }
+  // jalur spiral dua potongan sudut (A kiri-atas, B kanan-bawah); sisi berlawanan selalu terpisah 180 derajat
+  function orbKeys(W, H, side, from, to, fn) {
+    const sx = side ? W - 10 : 10, sy = side ? H - 10 : 10, dx = sx - W / 2, dy = sy - H / 2;
+    const r0 = Math.hypot(dx, dy), th = Math.atan2(dy, dx), k = [], N = 56;
+    for (let i = 0; i <= N; i++) {
+      const t = i / N, s = fn(t), r = s.r(r0), a = th + s.phi, sc = s.sc;
+      k.push({ offset: t, opacity: s.o == null ? 1 : s.o, transform: 'translate(' + (W / 2 + r * Math.cos(a) - 10) + 'px,' + (H / 2 + r * Math.sin(a) - 10) + 'px) rotate(' + (s.phi * 180 / PI + (side ? 45 : 0)) + 'deg) scale(' + sc + ')' });
+    }
+    return k;
+  }
+  // 1) potongan bereaksi (berpendar) 2) lepas & berputar spiral ke tengah, menyedot isi kartu 3) berputar menyatu di pusat
+  async function vxIn() {
+    const c = $('#lcard'), W = c.offsetWidth, H = c.offsetHeight, S = 1100;
+    c.classList.add('vx');
+    const ease = (u, p) => Math.pow(Math.min(Math.max(u, 0), 1), p);
+    const f = t => {
+      if (t < .16) { const u = t / .16; return { phi: 0, r: r0 => r0, sc: 1 + .55 * Math.sin(u * PI / 2) }; }
+      if (t < .66) { const e = ease((t - .16) / .5, 2.2); return { phi: 2.6 * PI * e, r: r0 => r0 + (RC - r0) * e, sc: 1.55 - .65 * e }; }
+      const v = (t - .66) / .34; return { phi: 2.6 * PI + 1.4 * PI * v, r: () => RC, sc: .9 + .35 * v };
+    };
+    const opt = { duration: S, easing: 'linear', fill: 'forwards' };
+    const A = $('#lorb').animate(orbKeys(W, H, 0, 0, 0, f), opt), B = $('#lorb2').animate(orbKeys(W, H, 1, 0, 0, f), opt);
+    const lc = $('#lcard .lc').animate([{ transform: 'none', opacity: 1, filter: 'blur(0px)' }, { transform: 'scale(.05) rotate(260deg)', opacity: 0, filter: 'blur(10px)' }], { duration: 760, delay: 160, easing: 'cubic-bezier(.55,0,.9,.45)', fill: 'forwards' });
+    const core = $('#lcore').animate([{ opacity: 0, transform: 'scale(.1)' }, { opacity: 0, transform: 'scale(.3)', offset: .55 }, { opacity: 1, transform: 'scale(1.5)' }], { duration: S, easing: 'ease-out', fill: 'forwards' });
+    vxA = [A, B, lc, core]; await done(A);
+  }
+  // 4) potongan & isi kartu dilepas kembali dari tengah ke posisi semula
+  async function vxOutBack() {
+    const c = $('#lcard'), W = c.offsetWidth, H = c.offsetHeight, R = 780;
+    const f = t => { const e = 1 - Math.pow(1 - t, 3); return { phi: 2 * PI * e, r: r0 => RC + (r0 - RC) * e, sc: 1.25 - .25 * e }; };
+    const opt = { duration: R, easing: 'linear', fill: 'forwards' };
+    const A = $('#lorb').animate(orbKeys(W, H, 0, 0, 0, f), opt), B = $('#lorb2').animate(orbKeys(W, H, 1, 0, 0, f), opt);
+    const lc = $('#lcard .lc').animate([{ transform: 'scale(.05) rotate(-260deg)', opacity: 0, filter: 'blur(10px)' }, { transform: 'none', opacity: 1, filter: 'blur(0px)' }], { duration: 760, delay: 90, easing: 'cubic-bezier(.2,.9,.25,1)', fill: 'both' });
+    const core = $('#lcore').animate([{ opacity: 1, transform: 'scale(1.5)' }, { opacity: 0, transform: 'scale(.2)' }], { duration: 420, easing: 'ease-in', fill: 'forwards' });
+    $('#lrip').animate([{ transform: 'scale(.6)', opacity: .9 }, { transform: 'scale(24)', opacity: 0 }], { duration: 900, delay: 60, easing: 'cubic-bezier(.2,.7,.3,1)' });
+    const old = vxA; vxA = [A, B, lc, core]; old.forEach(x => { try { x.cancel(); } catch (e) {} });
+    await done(A);
+  }
+  function pulse() { ['#lcard .lct.a', '#lcard .lct.b'].forEach(s => { const e = $(s); e.classList.remove('hit'); void e.offsetWidth; e.classList.add('hit'); }); }
+  async function swapView(m) {
+    if (tbusy || m === amode) return; tbusy = true;
+    const c = $('#lcard');
+    if (noMotion()) { c.classList.add('sw'); await wait(220); authView(m); c.classList.remove('sw'); tbusy = false; return; }
+    await vxIn();
+    authView(m);               // isi diganti saat semuanya tersedot di tengah
+    await vxOutBack();
+    vxReset();
+  }
+  async function vxOut() { if (noMotion()) return; tbusy = true; await vxIn(); } // berhasil masuk: tersedot ke tengah lalu halaman utama tampil
+  $$('#auth [data-tab]').forEach(b => b.onclick = () => swapView(b.dataset.tab));
+  $$('#auth [data-eye]').forEach(b => b.onclick = () => { const i = $('#' + b.dataset.eye), s = i.type === 'password'; i.type = s ? 'text' : 'password'; b.classList.toggle('on', s); b.setAttribute('aria-label', s ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'); });
   $('#aform').onsubmit = async e => {
-    e.preventDefault(); if (abusy) return; abusy = true; $('#aok').disabled = true; $('#aerr').textContent = '';
+    e.preventDefault(); if (abusy) return;
+    if (amode === 'register') {
+      if ($('#apw').value !== $('#apw2').value) { $('#aerr').textContent = 'Konfirmasi kata sandi tidak sama'; return; }
+      if (!$('#atc').checked) { $('#aerr').textContent = 'Centang persetujuan untuk melanjutkan'; return; }
+    }
+    abusy = true; $('#aok').disabled = true; $('#aerr').textContent = '';
     try {
       const r = await post('/api/auth', { action: amode, email: $('#aem').value, password: $('#apw').value, name: $('#anm').value });
-      $('#apw').value = ''; au.classList.add('ld'); await start(r.user);
-    } catch (er) { au.classList.remove('ld'); $('#aerr').textContent = netErr(er); }
+      try { if (amode === 'login' && $('#arm').checked) localStorage.setItem('slate:em', $('#aem').value.trim().toLowerCase()); else localStorage.removeItem('slate:em'); } catch (_) {}
+      $('#apw').value = ''; $('#apw2').value = ''; await vxOut(); au.classList.add('ld'); await start(r.user);
+    } catch (er) { vxReset(); au.classList.remove('ld'); $('#aerr').textContent = netErr(er); pulse(); }
     abusy = false; $('#aok').disabled = false;
   };
   $('#apw').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('#aform').requestSubmit(); } };

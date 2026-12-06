@@ -498,6 +498,75 @@ body.busy .cbox::after{animation:pulseO 1.5s ease-in-out infinite alternate}
 #acc .abox{position:relative}
 #acl{position:absolute;top:14px;right:14px;width:36px;height:36px;display:grid;place-items:center;border:0;border-radius:50%;background:rgba(255,255,255,.07);color:var(--ink);cursor:pointer}
 #acl svg{width:16px;height:16px}
+
+/* ===== v12: login kaca hitam-putih (sudut terpotong) ===== */
+#auth{background:#000;overflow:auto}
+#auth.ld .lcard{display:none}
+#aload{position:relative;z-index:2}
+.lbg{position:fixed;inset:0;z-index:0;overflow:hidden;pointer-events:none;background:radial-gradient(90% 70% at 78% 6%,#1b1c20 0,#08080a 55%,#000 80%)}
+.lbg i{position:absolute;left:-30%;top:var(--y);width:160%;height:var(--h);border-radius:50%;transform:rotate(var(--r));opacity:calc(var(--o)*.7);filter:blur(var(--b));background:linear-gradient(90deg,transparent 0,rgba(255,255,255,.04) 14%,rgba(255,255,255,.95) 52%,rgba(255,255,255,.1) 82%,transparent 100%);animation:lDrift 18s ease-in-out infinite alternate;animation-delay:var(--d)}
+@keyframes lDrift{from{translate:-4% 0}to{translate:5% 0}}
+.lbg .rb{position:absolute;display:block;border-radius:50%;background:linear-gradient(160deg,#34353b 0,#101114 38%,#000 70%);box-shadow:inset 0 2px 1px rgba(255,255,255,.28),inset 0 -30px 60px -30px rgba(255,255,255,.1)}
+.lbg .r1{left:-40%;top:56%;width:150%;height:70%;transform:rotate(-14deg)}
+.lbg .r2{left:-10%;top:-52%;width:130%;height:62%;transform:rotate(-22deg);background:linear-gradient(200deg,#2a2b30 0,#0c0c0f 45%,#000 80%)}
+.lcard{--c1:28px;--c2:12px;position:relative;z-index:1;width:min(440px,100%);margin:auto;filter:drop-shadow(0 40px 60px rgba(0,0,0,.85))}
+.ov.on .lcard{animation:lIn .85s var(--ease) both}
+@keyframes lIn{from{opacity:0;transform:translateY(28px) scale(.96);filter:blur(14px) drop-shadow(0 40px 60px rgba(0,0,0,.85))}}
+.lbox{position:relative;padding:34px 30px 26px;background:linear-gradient(145deg,rgba(255,255,255,.14),rgba(255,255,255,.04) 42%,rgba(255,255,255,.08)),rgba(10,10,12,.55);-webkit-backdrop-filter:blur(26px) saturate(150%);backdrop-filter:blur(26px) saturate(150%);box-shadow:inset 0 1px 1px rgba(255,255,255,.4),inset 0 0 60px -30px rgba(255,255,255,.18);clip-path:polygon(var(--c1) 0,calc(100% - var(--c2)) 0,100% var(--c2),100% calc(100% - var(--c1)),calc(100% - var(--c1)) 100%,var(--c2) 100%,0 calc(100% - var(--c2)),0 var(--c1))}
+.lfr{position:absolute;inset:0;pointer-events:none;background:linear-gradient(135deg,rgba(255,255,255,.85),rgba(255,255,255,.12) 30%,rgba(255,255,255,.55) 52%,rgba(255,255,255,.1) 76%,rgba(255,255,255,.7));background-size:240% 240%;animation:lSheen 9s ease-in-out infinite alternate;
+clip-path:polygon(evenodd,var(--c1) 0,calc(100% - var(--c2)) 0,100% var(--c2),100% calc(100% - var(--c1)),calc(100% - var(--c1)) 100%,var(--c2) 100%,0 calc(100% - var(--c2)),0 var(--c1),
+1px calc(var(--c1) + .414px),calc(var(--c1) + .414px) 1px,calc(100% - var(--c2) - .414px) 1px,calc(100% - 1px) calc(var(--c2) + .414px),calc(100% - 1px) calc(100% - var(--c1) - .414px),calc(100% - var(--c1) - .414px) calc(100% - 1px),calc(var(--c2) + .414px) calc(100% - 1px),1px calc(100% - var(--c2) - .414px),1px calc(var(--c1) + .414px))}
+@keyframes lSheen{to{background-position:100% 100%}}
+.lct{position:absolute;width:calc(var(--c1) - 7px);height:calc(var(--c1) - 7px);background:linear-gradient(135deg,#fff,rgba(255,255,255,.3));opacity:.9}
+.lct.a{left:0;top:0;transform-origin:0 0;clip-path:polygon(0 0,100% 0,0 100%);transition:opacity .45s .12s,transform .6s .12s var(--spring)}
+.lct.b{right:0;bottom:0;transform-origin:100% 100%;clip-path:polygon(100% 100%,0 100%,100% 0)}
+.lcard.sw .lct.a{opacity:0;transform:scale(.15);transition:opacity .18s,transform .18s}
+.lct.b.hit{animation:lHit .7s var(--ease)}
+@keyframes lHit{35%{transform:scale(1.7);filter:brightness(1.5) drop-shadow(0 0 10px #fff)}}
+.lorb{position:absolute;left:0;top:0;z-index:3;width:20px;height:20px;border-radius:6px;opacity:0;pointer-events:none;background:linear-gradient(135deg,#fff,rgba(255,255,255,.45));box-shadow:0 0 22px 4px rgba(255,255,255,.55),inset 0 1px 1px #fff;will-change:transform}
+.lrip{position:absolute;left:50%;top:50%;margin:-11px 0 0 -11px;width:22px;height:22px;border-radius:50%;border:1.5px solid rgba(255,255,255,.7);opacity:0;pointer-events:none;z-index:2;box-shadow:0 0 18px rgba(255,255,255,.35)}
+.lc{display:flex;flex-direction:column;gap:14px;transition:opacity .22s,filter .22s,transform .22s var(--ease)}
+.lcard.sw .lc{opacity:0;filter:blur(12px);transform:scale(.985)}
+.lh{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.lh h1{margin:0;font:700 27px/1.15 Sora,sans-serif;letter-spacing:-.01em;color:#fff}
+.lh h1 em{font-style:normal;background:linear-gradient(100deg,#fff 10%,#7b7f89 100%);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent}
+.lh .logo{width:38px;height:38px;flex:none;display:grid;place-items:center}.lh .lg{width:100%;height:100%;object-fit:contain}
+.lc p.tx{margin:-6px 0 2px;font-size:13px;line-height:1.55;color:var(--mute)}
+#auth .lc form{display:flex;flex-direction:column;gap:14px}
+#auth .fl{font-size:13px;font-weight:600;color:#e9ebf0;gap:7px}
+.fw{position:relative;display:block}
+.fw .ic{position:absolute;left:14px;top:50%;width:17px;height:17px;margin-top:-8.5px;color:#7d818c;pointer-events:none;transition:color .25s}
+.fw:focus-within .ic{color:#fff}
+#auth .fi{padding:13px 44px 13px 42px;border-radius:12px;background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.13);color:#fff}
+#auth .fi::placeholder{color:#656974}
+#auth .fi:focus{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.55);box-shadow:0 0 0 4px rgba(255,255,255,.07)}
+#auth input:-webkit-autofill{-webkit-text-fill-color:#fff;box-shadow:0 0 0 40px #17181b inset;caret-color:#fff}
+.eye{position:absolute;right:6px;top:50%;width:34px;height:34px;margin-top:-17px;display:grid;place-items:center;border:0;border-radius:9px;background:none;color:#8a8e99;cursor:pointer;transition:color .2s,background .2s}
+.eye:hover{color:#fff;background:rgba(255,255,255,.08)}
+.eye svg{width:17px;height:17px;grid-area:1/1}.eye .e2{display:none}.eye.on .e1{display:none}.eye.on .e2{display:block}
+.pair{display:grid;gap:14px;grid-template-columns:1fr}
+.pair.two{grid-template-columns:1fr 1fr}
+#auth .pair.two .fi{padding-left:14px;padding-right:42px;font-size:15px}.pair.two .fw .ic{display:none}
+.ck{display:flex;align-items:center;gap:10px;font-size:13px;color:#c4c7cf;cursor:pointer;user-select:none;line-height:1.4}
+.ck[hidden]{display:none}
+.ck input{position:absolute;opacity:0;pointer-events:none}
+.ck i{flex:none;width:17px;height:17px;border-radius:5px;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.05);display:grid;place-items:center;transition:background .2s,border-color .2s}
+.ck i::after{content:"";width:8px;height:4px;border-left:2px solid #000;border-bottom:2px solid #000;transform:rotate(-45deg) translate(1px,-1px) scale(0);transition:transform .2s var(--spring)}
+.ck input:checked+i{background:#fff;border-color:#fff}.ck input:checked+i::after{transform:rotate(-45deg) translate(1px,-1px) scale(1)}
+.ck input:focus-visible+i{box-shadow:0 0 0 3px rgba(255,255,255,.25)}
+#auth .err{min-height:0;margin:-4px 0}#auth .err:empty{display:none}
+.lc .btn.p.wide{background:linear-gradient(145deg,#fff,#b9bdc5);box-shadow:0 12px 30px -14px rgba(255,255,255,.5),inset 0 1px 0 #fff}
+.lc .btn.wide{padding:14px 16px;font-size:14.5px;border-radius:13px;gap:10px}
+.lc .btn.wide svg{width:17px;height:17px;transition:transform .3s var(--ease)}.lc .btn.wide:hover svg{transform:translateX(4px)}
+.lsw{margin:2px 0 0;text-align:center;font-size:13px;color:var(--mute)}
+.lsw button{border:0;background:none;padding:0 0 0 4px;font:600 13px Onest,sans-serif;color:#fff;cursor:pointer;text-decoration:underline;text-underline-offset:3px;text-decoration-color:rgba(255,255,255,.35)}
+.lsw button:hover{text-decoration-color:#fff}
+.lcard.vx .lct.a,.lcard.vx .lct.b{opacity:0!important;transition:none!important}
+.lcard.vx .lc{pointer-events:none}
+.lct.hit{animation:lHit .7s var(--ease)}
+.lcore{position:absolute;left:50%;top:50%;z-index:2;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;opacity:0;pointer-events:none;background:radial-gradient(circle,#fff 0,rgba(255,255,255,.6) 28%,rgba(255,255,255,.12) 55%,transparent 72%);will-change:transform}
+@media(max-width:480px){.lbox{padding:28px 20px 22px}.lh h1{font-size:23px}.pair.two{grid-template-columns:1fr}#auth .pair.two .fi{padding-left:42px;font-size:16px}.pair.two .fw .ic{display:block}}
+@media(prefers-reduced-motion:reduce){.lbg i,.lfr,.ov.on .lcard{animation:none}.lorb,.lrip,.lcore{display:none}}
 </style></head><body>
 <div class="bg"><i></i><i></i><i></i><i></i></div><canvas id="fx"></canvas>
 <div id="app">
@@ -514,16 +583,25 @@ body.busy .cbox::after{animation:pulseO 1.5s ease-in-out infinite alternate}
 
 
 <div id="auth" class="ov on ld"><p id="aload">Memuat…</p>
-<div class="abox glass"><div class="lh"><div class="logo"><img src="assets/icon.png?v=8" alt="" class="lg"></div>Slate</div>
-<div class="tabs" role="tablist"><button type="button" data-tab="login" class="on">Masuk</button><button type="button" data-tab="register">Daftar</button></div>
+<div class="lbg" aria-hidden="true"><b class="rb r1"></b><b class="rb r2"></b><i style="--y:8%;--h:70px;--r:-27deg;--o:.55;--b:6px;--d:0s"></i><i style="--y:22%;--h:26px;--r:-27deg;--o:.9;--b:1.5px;--d:-3s"></i><i style="--y:38%;--h:120px;--r:-27deg;--o:.32;--b:12px;--d:-6s"></i><i style="--y:56%;--h:34px;--r:-27deg;--o:.75;--b:2px;--d:-9s"></i><i style="--y:74%;--h:90px;--r:-27deg;--o:.4;--b:9px;--d:-12s"></i><i style="--y:88%;--h:18px;--r:-27deg;--o:.8;--b:1px;--d:-15s"></i></div>
+<div class="lcard" id="lcard"><span class="lct a" aria-hidden="true"></span><span class="lct b" id="lctb" aria-hidden="true"></span><span class="lorb" id="lorb" aria-hidden="true"></span><span class="lorb" id="lorb2" aria-hidden="true"></span><span class="lcore" id="lcore" aria-hidden="true"></span>
+<div class="lbox"><span class="lrip" id="lrip" aria-hidden="true"></span><div class="lc">
+<div class="lh"><h1 id="att">Selamat <em>Datang</em></h1><div class="logo"><img src="assets/icon.png?v=8" alt="Slate" class="lg"></div></div>
 <p class="tx" id="atx">Masuk untuk melanjutkan percakapanmu di perangkat mana pun.</p>
 <form id="aform" novalidate>
-<label class="fl" id="anw" hidden>Nama<input class="fi" id="anm" maxlength="30" autocomplete="nickname" placeholder="Nama panggilan"></label>
-<label class="fl">Email<input class="fi" id="aem" type="email" inputmode="email" autocomplete="email" autocapitalize="none" placeholder="nama@email.com" required></label>
-<label class="fl">Kata sandi<input class="fi" id="apw" type="password" autocomplete="current-password" minlength="8" placeholder="Minimal 8 karakter" required></label>
+<label class="fl" id="anw" hidden>Nama lengkap<span class="fw"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg><input class="fi" id="anm" maxlength="30" autocomplete="nickname" placeholder="Nama panggilan"></span></label>
+<label class="fl">Alamat email<span class="fw"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-10 6L2 7"/></svg><input class="fi" id="aem" type="email" inputmode="email" autocomplete="email" autocapitalize="none" placeholder="nama@email.com" required></span></label>
+<div class="pair" id="apair">
+<label class="fl">Kata sandi<span class="fw"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><input class="fi" id="apw" type="password" autocomplete="current-password" minlength="8" placeholder="Minimal 8 karakter" required><button type="button" class="eye" data-eye="apw" aria-label="Tampilkan kata sandi"><svg class="e1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><svg class="e2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9.9 4.2A10 10 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-2.2 3.2M6.6 6.6A17 17 0 0 0 2 12s3.6 7 10 7a10 10 0 0 0 5.4-1.6"/><path d="m2 2 20 20"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg></button></span></label>
+<label class="fl" id="apw2w" hidden>Konfirmasi<span class="fw"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><input class="fi" id="apw2" type="password" autocomplete="new-password" minlength="8" placeholder="Ulangi sandi"><button type="button" class="eye" data-eye="apw2" aria-label="Tampilkan kata sandi"><svg class="e1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><svg class="e2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9.9 4.2A10 10 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-2.2 3.2M6.6 6.6A17 17 0 0 0 2 12s3.6 7 10 7a10 10 0 0 0 5.4-1.6"/><path d="m2 2 20 20"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg></button></span></label>
+</div>
+<label class="ck" id="arw"><input type="checkbox" id="arm"><i></i>Ingat email saya</label>
+<label class="ck" id="atw" hidden><input type="checkbox" id="atc"><i></i>Saya setuju dengan syarat &amp; kebijakan privasi</label>
 <p class="err" id="aerr" role="alert"></p>
-<button class="btn p wide" id="aok" type="submit">Masuk</button>
-</form></div></div>
+<button class="btn p wide" id="aok" type="submit"><span id="aokt">Masuk</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+</form>
+<p class="lsw"><span id="aswt">Belum punya akun?</span> <button type="button" id="aswb" data-tab="register">Daftar</button></p>
+</div></div><i class="lfr" aria-hidden="true"></i></div></div>
 <div id="acc" class="ov"><div class="abox glass">
 <button id="acl" aria-label="Tutup"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
 <div class="ah"><span class="av" id="av2">S</span><div><b id="an">Pengguna</b><small id="ae"></small></div></div>
