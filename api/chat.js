@@ -1,5 +1,4 @@
 // Vercel Serverless Function: kunci API hanya ada di server (Environment Variable).
-const L = require('./_lib');
 const MODES = {
   chat: 'Kamu asisten umum yang ramah dan jelas.',
   tulis: 'Kamu membantu menulis dan menyunting teks agar rapi dan enak dibaca.',
@@ -14,19 +13,17 @@ const MODES = {
   gambar: 'Kamu belum bisa membuat gambar langsung. Bantu menulis prompt gambar yang detail (bahasa Inggris) yang bisa dipakai di generator gambar.'
 };
 const STYLES = { Singkat: 'Jawab sangat ringkas.', Detail: 'Jawab detail dan menyeluruh.', Santai: 'Jawab dengan gaya santai dan akrab.' };
-const hits = new Map(); // pembatas sederhana per akun (per instance server)
+const hits = new Map(); // pembatas sederhana per IP (per instance server)
 
 module.exports = async (req, res) => {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Metode tidak diizinkan' });
   const key = process.env.GROQ_API_KEY;
   if (!key) return res.status(500).json({ error: 'GROQ_API_KEY belum diatur di Vercel' });
 
-  let user;
-  try { user = await L.currentUser(req); } catch (e) { return res.status(500).json({ error: /belum diatur/.test(e.message) ? e.message : 'Terjadi kesalahan server' }); }
-  if (!user) return res.status(401).json({ error: 'Silakan masuk dulu' });
-  const now = Date.now(), arr = (hits.get(user.id) || []).filter(t => now - t < 60000);
+  const ip = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || 'x';
+  const now = Date.now(), arr = (hits.get(ip) || []).filter(t => now - t < 60000);
   if (arr.length >= 20) return res.status(429).json({ error: 'Terlalu banyak permintaan, coba lagi sebentar' });
-  arr.push(now); hits.set(user.id, arr);
+  arr.push(now); hits.set(ip, arr);
 
   const b = req.body || {};
   const msgs = (Array.isArray(b.messages) ? b.messages : []).slice(-20)
