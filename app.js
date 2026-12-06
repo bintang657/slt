@@ -1,10 +1,34 @@
 (function () {
   const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
   const q = $('#q'), msgs = $('#msgs'), view = $('#view');
-  const KEY = 'slate:v2';
+  const OLD = 'slate:v2'; // kunci lama (sebelum ada akun), dipindahkan ke akun saat pertama masuk
+  let KEY = '', user = null;
   let chats = [], cur = null, mode = 'chat', style = '', ac = null, busy = false;
-  try { chats = JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (e) { chats = []; }
-  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(chats.slice(0, 50))); } catch (e) {} };
+  const dirty = new Set(); let pushT = 0, pushing = false;
+  const api = (url, opt) => fetch(url, Object.assign({ credentials: 'same-origin' }, opt)).then(async r => {
+    let j = null; try { j = await r.json(); } catch (_) {}
+    if (!r.ok) { const e = new Error((j && j.error) || 'Kode ' + r.status); e.status = r.status; throw e; }
+    return j;
+  });
+  const post = (url, body) => api(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const lsGet = (k, d) => { try { return JSON.parse(localStorage.getItem(k) || d); } catch (e) { return JSON.parse(d); } };
+  const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+  const cache = () => { if (KEY) { lsSet(KEY, chats.slice(0, 50)); lsSet(KEY + ':p', [...dirty]); } };
+  // simpan lokal (cadangan offline) + antre kirim ke server
+  const save = c => { cache(); if (c && user) { dirty.add(c.id); cache(); clearTimeout(pushT); pushT = setTimeout(push, 700); } };
+  async function push() {
+    clearTimeout(pushT); if (!user || pushing || !dirty.size) return; pushing = true;
+    try {
+      while (dirty.size) {
+        const ids = [...dirty].slice(0, 30), batch = chats.filter(c => ids.includes(c.id));
+        ids.forEach(i => { if (!batch.some(c => c.id === i)) dirty.delete(i); }); // sudah dihapus
+        if (batch.length) await api('/api/chats', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ chats: batch.map(c => ({ id: c.id, t: c.t, m: c.m })) }) });
+        batch.forEach(c => dirty.delete(c.id)); cache();
+      }
+    } catch (e) { if (e.status === 401) showAuth('Sesi berakhir, silakan masuk lagi'); else { clearTimeout(pushT); pushT = setTimeout(push, 15000); } }
+    pushing = false;
+  }
+  addEventListener('pagehide', push); document.addEventListener('visibilitychange', () => { if (document.hidden) push(); });
   const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   const toast = t => { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), 1800); };
   const copy = t => (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast('Tersalin'), () => toast('Gagal menyalin'));
@@ -75,7 +99,7 @@
       const d = document.createElement('div'); d.className = 'hit' + (cur && cur.id === c.id ? ' on' : ''); d.style.setProperty('--i', Math.min(items.indexOf(c), 12));
       d.innerHTML = '<span class="e">' + SV.chat + '</span><div><b></b></div><span class="ha"><button aria-label="Hapus">' + SV.x + '</button></span>';
       d.querySelector('b').textContent = c.t;
-      d.onclick = e => { if (e.target.closest('.ha')) { chats = chats.filter(z => z.id !== c.id); save(); if (cur && cur.id === c.id) cur = null; render(); return; } if (busy) return; cur = c; render(); nav(false); };
+      d.onclick = e => { if (e.target.closest('.ha')) { chats = chats.filter(z => z.id !== c.id); dirty.delete(c.id); cache(); api('/api/chats?id=' + c.id, { method: 'DELETE' }).catch(() => toast('Gagal menghapus di server')); if (cur && cur.id === c.id) cur = null; render(); return; } if (busy) return; cur = c; render(); nav(false); };
       hl.appendChild(d);
     });
   }
@@ -92,6 +116,7 @@
     try {
       const r = await fetch('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ac.signal,
         body: JSON.stringify({ mode, style, messages: cur.m.map(x => ({ role: x.r === 'user' ? 'user' : 'assistant', content: x.c })) }) });
+      if (r.status === 401) showAuth('Sesi berakhir, silakan masuk lagi');
       if (!r.ok) { let e = ''; try { e = (await r.json()).error; } catch (_) {} throw new Error(e || 'Kode ' + r.status); }
       const rd = r.body.getReader(), dc = new TextDecoder(); let buf = '';
       for (;;) {
@@ -110,23 +135,23 @@
       else { clearTimeout(tm); dirty = false; out = out || 'Gagal: ' + e.message; el.innerHTML = esc(out); }
     }
     busy = false; document.body.classList.remove('busy');
-    if (out && cur) { cur.m.push({ r: 'a', c: out }); save(); actions(el, out, true); }
+    if (out && cur) { cur.m.push({ r: 'a', c: out }); save(cur); actions(el, out, true); }
   }
   function send(text) {
-    text = (text || '').trim(); if (!text || busy) return;
+    text = (text || '').trim(); if (!text || busy || !user) return;
     if (!cur) { cur = { id: Date.now(), t: text.slice(0, 40), m: [] }; chats.unshift(cur); }
     if (!cur.m.length) view.classList.remove('fresh');
     msgs.querySelector('.empty')?.remove(); $('#exs').innerHTML = ''; $('#ttl').textContent = cur.t;
     $$('.acts [data-last]').forEach(b => b.remove());
-    cur.m.push({ r: 'user', c: text }); save(); bubble('user', esc(text)); q.value = ''; q.style.height = ''; list(); ask();
+    cur.m.push({ r: 'user', c: text }); save(cur); bubble('user', esc(text)); q.value = ''; q.style.height = ''; list(); ask();
   }
-  function regen() { if (busy || !cur) return; if (cur.m.at(-1).r !== 'user') cur.m.pop(); msgs.lastElementChild?.remove(); save(); ask(); }
+  function regen() { if (busy || !cur) return; if (cur.m.at(-1).r !== 'user') cur.m.pop(); msgs.lastElementChild?.remove(); save(cur); ask(); }
 
   function editLast() {
     if (busy || !cur) return;
     while (cur.m.length && cur.m.at(-1).r !== 'user') cur.m.pop();
     const u = cur.m.pop(); if (!u) return;
-    save(); render(); q.value = u.c; q.focus(); q.oninput();
+    save(cur); render(); q.value = u.c; q.focus(); q.oninput();
   }
   function share() {
     if (!cur) return;
@@ -198,15 +223,87 @@
     else if (e.altKey && k === 'n') { e.preventDefault(); newChat(); }
     else if (k === 'escape') { palClose(); $('#mm').classList.remove('on'); $('#mode').setAttribute('aria-expanded', 'false'); }
   });
-  // profil: ketuk untuk mengganti nama
-  function setName(n) { $('#pn').textContent = n || 'Pengguna'; $('#av').textContent = (n || 'S').trim().charAt(0).toUpperCase() || 'S'; }
-  try { const n = localStorage.getItem('slate:name'); if (n) setName(n); } catch (e) {}
+  // ===== akun: masuk / daftar / profil =====
+  const au = $('#auth'), acc = $('#acc'); let amode = 'login', abusy = false;
+  const initial = n => (n || 'S').trim().charAt(0).toUpperCase() || 'S';
+  function setName(n) { $('#pn').textContent = n || 'Pengguna'; $('#av').textContent = initial(n); }
+  const netErr = e => e.status ? e.message : 'Tidak bisa terhubung ke server. Periksa koneksi internet.';
+  function authView(m) {
+    amode = m; $$('#auth [data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === m));
+    $('#anw').hidden = m !== 'register'; $('#aok').textContent = m === 'login' ? 'Masuk' : 'Buat akun';
+    $('#apw').autocomplete = m === 'login' ? 'current-password' : 'new-password'; $('#aerr').textContent = '';
+    $('#atx').textContent = m === 'login' ? 'Masuk untuk melanjutkan percakapanmu di perangkat mana pun.' : 'Akunmu menyimpan riwayat chat dengan aman di server.';
+  }
+  function showAuth(msg) {
+    if (user) { user = null; KEY = ''; chats = []; cur = null; dirty.clear(); render(); setName(''); $('#ps').textContent = 'Atur & preferensi'; }
+    acc.classList.remove('on'); au.classList.remove('ld'); au.classList.add('on'); authView(amode); if (msg) $('#aerr').textContent = msg;
+  }
+  async function start(u, offline) {
+    user = u; KEY = OLD + ':' + u.id; setName(u.name); $('#ps').textContent = u.email; lsSet('slate:last', u);
+    chats = lsGet(KEY, '[]'); dirty.clear(); lsGet(KEY + ':p', '[]').forEach(i => dirty.add(i));
+    const legacy = lsGet(OLD, '[]'); // riwayat lama di perangkat ini (sebelum ada akun)
+    legacy.forEach(c => { if (c && Array.isArray(c.m) && !chats.some(x => x.id === c.id)) { chats.push(c); dirty.add(c.id); } });
+    cur = null; render();
+    if (!offline) {
+      try {
+        const srv = (await api('/api/chats')).chats, byId = new Map(srv.map(c => [c.id, c])), extra = [];
+        chats.forEach(c => {
+          const sv = byId.get(c.id);
+          if (!dirty.has(c.id)) return; // sudah tersinkron: versi server yang dipakai (atau sudah dihapus di perangkat lain)
+          if (!sv) extra.push(c); else byId.set(c.id, c);
+        });
+        extra.sort((x, y) => y.id - x.id); chats = extra.concat([...byId.values()]);
+        cache(); render(); await push();
+        if (!dirty.size && legacy.length) { try { localStorage.removeItem(OLD); } catch (e) {} }
+      } catch (e) { if (e.status === 401) { showAuth('Sesi berakhir, silakan masuk lagi'); return; } toast('Mode offline: riwayat akan disinkronkan nanti'); }
+    } else toast('Mode offline');
+    au.classList.remove('on');
+  }
+  async function boot() {
+    try { await start((await api('/api/auth')).user); }
+    catch (e) {
+      if (e.status === 401) { try { localStorage.removeItem('slate:last'); } catch (_) {} showAuth(); return; }
+      const last = lsGet('slate:last', 'null');
+      if (last) start(last, true); else showAuth('Tidak bisa terhubung ke server. Periksa koneksi internet.');
+    }
+  }
+  $$('#auth [data-tab]').forEach(b => b.onclick = () => authView(b.dataset.tab));
+  $('#aform').onsubmit = async e => {
+    e.preventDefault(); if (abusy) return; abusy = true; $('#aok').disabled = true; $('#aerr').textContent = '';
+    try {
+      const r = await post('/api/auth', { action: amode, email: $('#aem').value, password: $('#apw').value, name: $('#anm').value });
+      $('#apw').value = ''; au.classList.add('ld'); await start(r.user);
+    } catch (er) { au.classList.remove('ld'); $('#aerr').textContent = netErr(er); }
+    abusy = false; $('#aok').disabled = false;
+  };
+  $('#apw').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('#aform').requestSubmit(); } };
   $('#prof').onclick = () => {
-    const p = $('#pn'); if (p.isContentEditable) return;
-    p.contentEditable = 'true'; p.focus(); const r = document.createRange(); r.selectNodeContents(p); const s = getSelection(); s.removeAllRanges(); s.addRange(r); toast('Ketik nama lalu tekan Enter');
-    p.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); p.blur(); } };
-    p.onblur = () => { p.contentEditable = 'false'; const n = p.textContent.trim().slice(0, 20); try { n ? localStorage.setItem('slate:name', n) : localStorage.removeItem('slate:name'); } catch (e) {} setName(n); getSelection().removeAllRanges(); };
+    if (!user) return; if (innerWidth <= 760) nav(false);
+    $('#an').textContent = user.name; $('#ae').textContent = user.email; $('#av2').textContent = initial(user.name);
+    $('#anm2').value = user.name; $('#adc').hidden = true; $('#adp').value = ''; $('#amsg').textContent = ''; acc.classList.add('on');
+  };
+  const accClose = () => acc.classList.remove('on');
+  $('#acl').onclick = accClose; acc.onclick = e => { if (e.target === acc) accClose(); };
+  addEventListener('keydown', e => { if (e.key === 'Escape') accClose(); });
+  $('#asv').onclick = async () => {
+    const n = $('#anm2').value.trim(); if (!n) { $('#amsg').textContent = 'Nama tidak boleh kosong'; return; }
+    try { user = (await post('/api/auth', { action: 'rename', name: n })).user; lsSet('slate:last', user); setName(user.name); $('#an').textContent = user.name; $('#av2').textContent = initial(user.name); $('#amsg').textContent = ''; toast('Nama disimpan'); }
+    catch (e) { if (e.status === 401) showAuth('Sesi berakhir, silakan masuk lagi'); else $('#amsg').textContent = netErr(e); }
+  };
+  $('#alo').onclick = async () => {
+    await push();
+    try { await post('/api/auth', { action: 'logout' }); } catch (e) { $('#amsg').textContent = netErr(e); return; }
+    try { localStorage.removeItem(KEY); localStorage.removeItem(KEY + ':p'); localStorage.removeItem('slate:last'); } catch (e) {}
+    showAuth(); authView('login'); $('#aem').value = ''; $('#apw').value = '';
+  };
+  $('#adl').onclick = () => { $('#adc').hidden = false; $('#adp').focus(); };
+  $('#ady').onclick = async () => {
+    try { await post('/api/auth', { action: 'delete', password: $('#adp').value }); }
+    catch (e) { $('#amsg').textContent = netErr(e); return; }
+    try { localStorage.removeItem(KEY); localStorage.removeItem(KEY + ':p'); localStorage.removeItem('slate:last'); } catch (e) {}
+    showAuth(); toast('Akun dihapus');
   };
   if (innerWidth > 760) document.body.classList.remove('nosb');
   render();
+  boot();
 })();

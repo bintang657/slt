@@ -466,6 +466,38 @@ body.busy .cbox::after{animation:pulseO 1.5s ease-in-out infinite alternate}
 @keyframes inH{from{opacity:0;transform:translateY(8px)}}
 /* animasi elemen tersembunyi dihentikan */
 #toast:not(.on)::before,#mm:not(.on)::before,#pal:not(.on) .pbox::before{animation-play-state:paused}
+
+/* ===== v11: akun (masuk / daftar / profil) ===== */
+.ov{position:fixed;inset:0;z-index:40;display:grid;place-items:center;padding:20px;overflow:auto;background:rgba(0,0,0,.72);opacity:0;visibility:hidden;transition:opacity .3s,visibility .3s}
+.ov.on{opacity:1;visibility:visible}
+#auth{background:#000;z-index:50}
+.abox{width:min(400px,100%);padding:26px 24px;display:flex;flex-direction:column;gap:14px;transform:translateY(14px) scale(.97);transition:transform .5s var(--spring)}
+.ov.on .abox{transform:none}
+.abox.glass{background:var(--gl),#0b0b0c}
+.abox .lh{display:flex;align-items:center;gap:12px;font:700 22px Sora,sans-serif}
+.abox .lh .logo{width:40px;height:40px;display:grid;place-items:center}.abox .lh .lg{width:100%;height:100%;object-fit:contain}
+.abox p.tx{margin:0;font-size:13.5px;line-height:1.6;color:var(--mute)}
+.tabs{display:flex;gap:4px;padding:4px;border-radius:14px;background:rgba(255,255,255,.06)}
+.tabs button{flex:1;border:0;border-radius:11px;padding:10px;font:600 13.5px Onest,sans-serif;color:var(--mute);background:none;cursor:pointer;transition:background .25s,color .25s}
+.tabs button.on{background:linear-gradient(145deg,#fff,#b9bdc5);color:#000}
+.fl{display:flex;flex-direction:column;gap:6px;font-size:12px;font-weight:600;color:var(--mute)}
+.fl[hidden]{display:none}#adc{display:flex;flex-direction:column;gap:10px}#adc[hidden]{display:none}
+.fi{width:100%;box-sizing:border-box;border:1px solid rgba(255,255,255,.16);border-radius:14px;padding:13px 14px;background:rgba(255,255,255,.05);color:var(--ink);font:400 16px Onest,sans-serif;outline:0;transition:border-color .25s,box-shadow .25s}
+.fi:focus{border-color:rgba(255,255,255,.5);box-shadow:0 0 0 4px rgba(255,255,255,.07)}
+.abox form{display:flex;flex-direction:column;gap:12px}
+.wide{width:100%;justify-content:center;padding:13px 16px;font-size:14px}
+.btn:disabled{opacity:.55;pointer-events:none}
+.err{min-height:18px;margin:0;font-size:13px;line-height:1.5;color:#ff9a9a}
+.okm{color:var(--mute)}
+#aload{display:none;color:var(--mute);font-size:14px}
+#auth.ld .abox{display:none}#auth.ld #aload{display:block}
+.ah{display:flex;align-items:center;gap:14px}.ah .av{width:52px;height:52px;font-size:21px}
+.ah b{display:block;font-size:16px}.ah small{color:var(--mute);font-size:12.5px;word-break:break-all}
+.dz{border-top:1px solid rgba(255,255,255,.08);padding-top:12px;display:flex;flex-direction:column;gap:10px}
+.dng{color:#ff9a9a!important}
+#acc .abox{position:relative}
+#acl{position:absolute;top:14px;right:14px;width:36px;height:36px;display:grid;place-items:center;border:0;border-radius:50%;background:rgba(255,255,255,.07);color:var(--ink);cursor:pointer}
+#acl svg{width:16px;height:16px}
 </style></head><body>
 <div class="bg"><i></i><i></i><i></i><i></i></div><canvas id="fx"></canvas>
 <div id="app">
@@ -473,11 +505,34 @@ body.busy .cbox::after{animation:pulseO 1.5s ease-in-out infinite alternate}
 <button class="sbi" id="nc2"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Chat baru</button>
 <button class="sbi" id="kb2"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>Cari alat</span><kbd>Ctrl K</kbd></button>
 <label class="srch"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg><input id="hq" placeholder="Cari riwayat…" aria-label="Cari riwayat" autocomplete="off"></label>
-<div id="hl"></div><div class="nfoot"><button class="prof" id="prof"><span class="av" id="av">S</span><span><b id="pn">Pengguna</b><small>Atur &amp; preferensi</small></span></button></div></nav>
+<div id="hl"></div><div class="nfoot"><button class="prof" id="prof"><span class="av" id="av">S</span><span><b id="pn">Pengguna</b><small id="ps">Atur &amp; preferensi</small></span></button></div></nav>
 <main class="glass"><header><button class="ic mic hb1" id="hbtn" aria-label="Buka riwayat (Alt H)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></svg></button><h1 id="ttl"></h1><button class="ic mic hb2" id="clr" aria-label="Chat baru (Alt N)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button></header>
 <div id="view" style="display:flex;flex-direction:column;flex:1;min-height:0" class="fresh"><div id="msgs"></div><div class="bar"><div class="cbox"><div class="in"><textarea id="q" rows="1" placeholder="Tulis pesan…"></textarea></div><div class="tb"><div class="opts" id="opts"><span>Gaya jawab</span><button class="chip">Singkat</button><button class="chip">Detail</button><button class="chip">Santai</button></div><div class="mw"><button class="mode" id="mode" aria-haspopup="menu" aria-expanded="false" aria-label="Ganti mode"><span id="mn">Chat</span><svg class="cv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"></path></svg></button><div id="mm" class="glass" role="menu"><button class="mi on" role="menuitem" style="--i:0" data-id="chat"><span class="e"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg></span>Chat</button><button class="mi" role="menuitem" style="--i:1" data-id="tulis"><span class="e"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"></path><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"></path></svg></span>Tulis</button><button class="mi" role="menuitem" style="--i:2" data-id="ringkas"><span class="e"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5z"></path><path d="M14 2v6h6"></path><path d="M8 13h8M8 17h6"></path></svg></span>Ringkas</button><button class="mi" role="menuitem" style="--i:3" data-id="terjemah"><span class="e"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 8 6 6"></path><path d="m4 14 6-6 2-3"></path><path d="M2 5h12"></path><path d="M7 2h1"></path><path d="m22 22-5-10-5 10"></path><path d="M14 18h6"></path></svg></span>Terjemah</button><button class="mi" role="menuitem" style="--i:4" data-id="kode"><span class="e"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 18 6-6-6-6"></path><path d="m8 6-6 6 6 6"></path></svg></span>Kode</button><button class="mi" role="menuitem" style="--i:5" data-id="ide"><span class="e"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"></path><path d="M9 18h6M10 22h4"></path></svg></span>Ide</button><button class="mi" role="menuitem" style="--i:6" data-id="belajar"><span class="e"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 10 12 5 2 10l10 5z"></path><path d="M6 12v5c3 2 9 2 12 0v-5"></path><path d="M22 10v6"></path></svg></span>Belajar</button><button class="mi" role="menuitem" style="--i:7" data-id="konten"><span class="e"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 11 18-5v12L3 14v-3z"></path><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"></path></svg></span>Konten</button><button class="mi" role="menuitem" style="--i:8" data-id="matematika"><span class="e"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="16" height="20" x="4" y="2" rx="2"></rect><path d="M8 6h8M16 14v4M16 10h.01M12 10h.01M8 10h.01M12 14h.01M8 14h.01M12 18h.01M8 18h.01"></path></svg></span>Hitung</button><button class="mi" role="menuitem" style="--i:9" data-id="surat"><span class="e"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="16" x="2" y="4" rx="2"></rect><path d="m22 7-10 6L2 7"></path></svg></span>Surat</button><button class="mi" role="menuitem" style="--i:10" data-id="gambar"><span class="e"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"></rect><circle cx="9" cy="9" r="2"></circle><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"></path></svg></span>Gambar</button></div></div><button class="ic mic" id="mic" aria-label="Suara"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"></rect><path d="M19 10v1a7 7 0 0 1-14 0v-1M12 18v4"></path></svg></button><button class="ic btn p" id="go" aria-label="Kirim"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 7-7 7 7"></path><path d="M12 19V5"></path></svg></button></div></div><p class="dis">Slate bisa salah. Periksa kembali info penting.</p></div><div class="chips" id="exs"><button class="chip">Jelaskan blockchain dengan sederhana</button><button class="chip">Buatkan jadwal belajar 1 minggu</button><button class="chip">Beri 5 tips fokus kerja</button></div></div></main></div>
 <div id="scrim"></div>
 <div id="toast" class="glass"></div>
 <div id="pal"><div class="pbox glass"><input id="pq" placeholder="Cari alat: Chat, Kode, Surat…" aria-label="Cari alat" autocomplete="off"><div id="pl"></div></div></div>
 
+
+<div id="auth" class="ov on ld"><p id="aload">Memuat…</p>
+<div class="abox glass"><div class="lh"><div class="logo"><img src="assets/icon.png?v=8" alt="" class="lg"></div>Slate</div>
+<div class="tabs" role="tablist"><button type="button" data-tab="login" class="on">Masuk</button><button type="button" data-tab="register">Daftar</button></div>
+<p class="tx" id="atx">Masuk untuk melanjutkan percakapanmu di perangkat mana pun.</p>
+<form id="aform" novalidate>
+<label class="fl" id="anw" hidden>Nama<input class="fi" id="anm" maxlength="30" autocomplete="nickname" placeholder="Nama panggilan"></label>
+<label class="fl">Email<input class="fi" id="aem" type="email" inputmode="email" autocomplete="email" autocapitalize="none" placeholder="nama@email.com" required></label>
+<label class="fl">Kata sandi<input class="fi" id="apw" type="password" autocomplete="current-password" minlength="8" placeholder="Minimal 8 karakter" required></label>
+<p class="err" id="aerr" role="alert"></p>
+<button class="btn p wide" id="aok" type="submit">Masuk</button>
+</form></div></div>
+<div id="acc" class="ov"><div class="abox glass">
+<button id="acl" aria-label="Tutup"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+<div class="ah"><span class="av" id="av2">S</span><div><b id="an">Pengguna</b><small id="ae"></small></div></div>
+<label class="fl">Nama tampilan<input class="fi" id="anm2" maxlength="30" autocomplete="nickname"></label>
+<button class="btn p wide" id="asv" type="button">Simpan nama</button>
+<p class="err" id="amsg" role="alert"></p>
+<button class="btn s wide" id="alo" type="button">Keluar</button>
+<div class="dz"><button class="btn g wide dng" id="adl" type="button">Hapus akun…</button>
+<div id="adc" hidden><p class="note">Akun dan seluruh riwayat chat akan dihapus permanen. Masukkan kata sandi untuk melanjutkan.</p>
+<input class="fi" id="adp" type="password" autocomplete="current-password" placeholder="Kata sandi"><button class="btn s wide dng" id="ady" type="button">Hapus permanen</button></div></div>
+</div></div>
 <script src="app.js"></script></body></html>
