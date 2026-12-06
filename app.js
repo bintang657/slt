@@ -162,10 +162,10 @@
   }
   function gShow(el, g, last) {
     el.classList.add('gm'); el.__g = g;
-    el.innerHTML = '<img class="gimg" alt="Gambar buatan Slate" width="' + (+g.w || 1024) + '" height="' + (+g.h || 1024) + '"><div class="gcap">' + esc(g.prompt) + '</div>';
+    el.innerHTML = '<img class="gimg" alt="Gambar buatan Slate" width="' + (+g.w || 1024) + '" height="' + (+g.h || 1024) + '">';
     const im = el.querySelector('.gimg');
     if (g.url) im.src = g.url; // riwayat lama
-    else gGet(g.id).then(bl => { if (bl) { el.__u = URL.createObjectURL(bl); im.src = el.__u; } else { im.remove(); el.querySelector('.gcap').insertAdjacentHTML('beforebegin', '<div class="gcap">Gambar tidak tersimpan di perangkat ini. Tekan Ulangi untuk membuat lagi.</div>'); } });
+    else gGet(g.id).then(bl => { if (bl) { el.__u = URL.createObjectURL(bl); im.src = el.__u; } else { im.remove(); el.insertAdjacentHTML('afterbegin', '<div class="gcap">Gambar tidak tersimpan di perangkat ini. Tekan Ulangi untuk membuat lagi.</div>'); } });
     actions(el, g.prompt, last);
     const a = el.querySelector('.acts');
     ['spk', 'Lanjutkan', 'Lebih singkat', 'Beri contoh'].forEach(k => { const b = a.querySelector('[data-a="' + k + '"]'); if (b) b.remove(); });
