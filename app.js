@@ -33,10 +33,12 @@
     copy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>',
     spk: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4zM15.5 8.5a5 5 0 0 1 0 7"/></svg>',
     rg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>',
+    dl: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>',
     x: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>',
     chat: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>'
   };
   const greet = () => { const h = new Date().getHours(); return 'Selamat ' + (h < 11 ? 'pagi' : h < 15 ? 'siang' : h < 18 ? 'sore' : 'malam') + ', aku Slate'; };
+  const EXG = ['Kucing astronot berjalan di bulan, gaya kartun 3D', 'Pemandangan gunung saat matahari terbit, fotorealistis', 'Logo kedai kopi minimalis warna hijau tua'];
   const EX = ['Jelaskan blockchain dengan sederhana', 'Buatkan jadwal belajar 1 minggu', 'Beri 5 tips fokus kerja'];
 
   function bubble(role, html) { const d = document.createElement('div'); d.className = 'm ' + (role === 'user' ? 'u' : 'a'); d.innerHTML = html; msgs.appendChild(d); msgs.scrollTop = msgs.scrollHeight; FX.bubble(d, role); return d; }
@@ -49,6 +51,7 @@
       const b = e.target.closest('button'); if (!b) return; const k = b.dataset.a;
       if (k === 'copy') copy(text);
       else if (k === 'spk') { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text.replace(/[*`#]/g, '')); u.lang = 'id-ID'; speechSynthesis.speak(u); }
+      else if (k === 'dl') dl(el.__g);
       else if (k === 'rg') regen();
       else if (k === 'edit') editLast();
       else if (k === 'share') share();
@@ -62,11 +65,11 @@
     $('#ttl').textContent = cur ? cur.t : '';
     if (!m.length) {
       msgs.innerHTML = '<div class="empty"><div class="eh"><div class="logo"><img src="assets/icon.png?v=8" alt="" class="lg"></div><b class="hi">' + greet() + '</b></div></div>';
-      $('#exs').innerHTML = mode === 'chat' ? EX.map(t => '<button class="chip">' + t + '</button>').join('') : '';
+      $('#exs').innerHTML = (mode === 'chat' ? EX : mode === 'gambar' ? EXG : []).map(t => '<button class="chip">' + t + '</button>').join('');
       FX.empty();
     } else {
       $('#exs').innerHTML = '';
-      m.forEach((x, i) => { const el = bubble(x.r, x.r === 'user' ? ATT.fl(x.f) + esc(x.c) : md(x.c)); if (x.r !== 'user') actions(el, x.c, i === m.length - 1); });
+      m.forEach((x, i) => { const gg = x.g && safeG(x.g), el = bubble(x.r, gg ? '' : x.r === 'user' ? ATT.fl(x.f) + esc(x.c) : md(x.c)); if (gg) gShow(el, gg, i === m.length - 1); else if (x.r !== 'user') actions(el, x.c, i === m.length - 1); });
     }
     list();
   }
@@ -127,9 +130,75 @@
     if (!cur.m.length) view.classList.remove('fresh');
     msgs.querySelector('.empty')?.remove(); $('#exs').innerHTML = ''; $('#ttl').textContent = cur.t;
     $$('.acts [data-last]').forEach(b => b.remove());
-    const um = { r: 'user', c: text }; if (files.length) um.f = files; cur.m.push(um); save(); bubble('user', ATT.fl(files) + esc(text)); q.value = ''; q.style.height = ''; FX.send(); list(); ask();
+    const um = { r: 'user', c: text }; if (files.length) um.f = files; cur.m.push(um); save(); bubble('user', ATT.fl(files) + esc(text)); q.value = ''; q.style.height = ''; FX.send(); list(); (!files.length && (mode === 'gambar' || (mode === 'chat' && wantsImage(text))) ? genImage(text) : ask());
   }
-  function regen() { if (busy || !cur) return; if (cur.m.at(-1).r !== 'user') cur.m.pop(); msgs.lastElementChild?.remove(); save(); ask(); }
+
+  // ===== Pembuat gambar: prompt dimatangkan server (Groq), gambarnya dibuat model FLUX lewat Pollinations =====
+  const IMG = 'https://image.pollinations.ai/prompt/';
+  const RATIOS = { '1:1': [1024, 1024], '16:9': [1344, 768], '9:16': [768, 1344], '4:3': [1152, 864], '3:4': [864, 1152] };
+  const RETRY = window.__retryMs || 8000;
+  const wantsImage = t => {
+    if (t.length > 400 || /\b(prompt|kode|code|html|css|svg|javascript|deskripsi|jelaskan|analisis|artikel|cerita|puisi|tabel|rumus|cara|bagaimana|apa itu)\b/i.test(t)) return false;
+    return /\b(gambarkan|lukiskan|ilustrasikan|generate (an? )?image|draw)\b/i.test(t) ||
+      (/\b(buat(kan|in)?|bikin(kan|in)?|generate|hasilkan|create|make)\b/i.test(t) && /\b(gambar|foto|ilustrasi|logo|poster|wallpaper|lukisan|ikon|icon|sketsa|kartun|maskot|image|picture|photo)\b/i.test(t));
+  };
+  const guessRatio = t => /\b(hp|ponsel|story|vertikal|9:16)\b/i.test(t) ? '9:16' : /\b(banner|youtube|sampul|lanskap|landscape|16:9|laptop|desktop)\b/i.test(t) ? '16:9' : /\b(poster|potret|portrait|3:4)\b/i.test(t) ? '3:4' : '1:1';
+  const safeG = g => g && typeof g.url === 'string' && g.url.indexOf(IMG) === 0 && typeof g.prompt === 'string' ? g : null;
+  function loadImg(url, sg) { // tunggu gambar selesai dibuat; ulangi bila server membatasi/sibuk
+    return new Promise((ok, no) => {
+      let n = 0, tm, im;
+      const clr = () => { clearTimeout(tm); if (im) { im.onload = im.onerror = null; im.src = ''; } };
+      const fail = e => { clr(); no(e); };
+      sg.addEventListener('abort', () => fail(Object.assign(new Error('abort'), { name: 'AbortError' })));
+      const retry = () => { clr(); if (++n > 3) return fail(new Error('Server gambar sedang sibuk atau membatasi permintaan. Coba lagi beberapa detik lagi.')); tm = setTimeout(go, n * RETRY); };
+      const go = () => { im = new Image(); const u = url + (n ? '&try=' + n : ''); tm = setTimeout(retry, 75000); im.onload = () => { clearTimeout(tm); ok(u); }; im.onerror = retry; im.src = u; };
+      go();
+    });
+  }
+  function gShow(el, g, last) {
+    el.classList.add('gm'); el.__g = g;
+    el.innerHTML = '<img class="gimg" src="' + esc(g.url) + '" alt="Gambar buatan Slate" width="' + (+g.w || 1024) + '" height="' + (+g.h || 1024) + '"><div class="gcap">' + esc(g.prompt) + '</div>';
+    actions(el, g.prompt, last);
+    const a = el.querySelector('.acts');
+    ['spk', 'Lanjutkan', 'Lebih singkat', 'Beri contoh'].forEach(k => { const b = a.querySelector('[data-a="' + k + '"]'); if (b) b.remove(); });
+    a.insertAdjacentHTML('afterbegin', '<button data-a="dl" aria-label="Unduh gambar">' + SV.dl + '</button>');
+  }
+  async function dl(g) {
+    if (!g) return;
+    try { const b = await (await fetch(g.url)).blob(), a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'slate-' + g.seed + '.jpg'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); toast('Gambar diunduh'); }
+    catch (e) { window.open(g.url, '_blank'); toast('Tekan lama gambar untuk menyimpan'); }
+  }
+  async function genImage(text, redo) {
+    const el = bubble('a', '<div class="gph" style="--ar:1"></div><div class="think">Slate sedang melukis\u2026</div>'); el.classList.add('gm');
+    busy = true; document.body.classList.add('busy'); ac = new AbortController(); const sg = ac.signal; let g = null, err = '';
+    try {
+      let p, ratio;
+      if (redo) { p = redo.prompt; ratio = redo.ratio; }
+      else {
+        const pv = [...cur.m].reverse().find(x => x.r === 'a'), prev = pv && pv.g ? pv.g.prompt : '';
+        try {
+          const r = await fetch('/api/imgprompt', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: sg, body: JSON.stringify({ text, prev }) });
+          const j = r.ok ? await r.json() : null; if (j && j.prompt) { p = j.prompt; ratio = j.ratio; }
+        } catch (e) { if (e.name === 'AbortError') throw e; }
+        if (!p) p = text; // bila penyusun prompt gagal, pakai kalimat pengguna apa adanya
+      }
+      if (/^REFUSE\b/i.test(p)) throw new Error('Permintaan ini tidak bisa dibuat menjadi gambar. Coba deskripsi lain.');
+      if (!RATIOS[ratio]) ratio = guessRatio(text || p);
+      const wh = RATIOS[ratio], seed = Math.floor(Math.random() * 1e9);
+      const u0 = IMG + encodeURIComponent(p) + '?' + new URLSearchParams({ model: 'flux', width: wh[0], height: wh[1], seed, nologo: 'true', private: 'true', safe: 'true', referrer: 'slate' }).toString();
+      el.querySelector('.gph').style.setProperty('--ar', wh[0] + '/' + wh[1]);
+      const url = await loadImg(u0, sg);
+      g = { url, prompt: p, ratio, w: wh[0], h: wh[1], seed };
+    } catch (e) { if (e.name === 'AbortError') el.remove(); else err = e.message || 'Gagal membuat gambar'; }
+    busy = false; document.body.classList.remove('busy');
+    if (g && cur) { cur.m.push({ r: 'a', c: '(Slate membuat gambar dari prompt: ' + g.prompt + ')', g }); save(); gShow(el, g, true); msgs.scrollTop = msgs.scrollHeight; }
+    else if (err) { el.classList.remove('gm'); el.innerHTML = esc('Gagal: ' + err); }
+  }
+  msgs.addEventListener('click', e => { // ketuk gambar = tampil penuh
+    const im = e.target.closest('.gimg'); if (!im) return;
+    const lb = document.createElement('div'); lb.id = 'lb'; lb.innerHTML = '<img alt="" src="' + esc(im.src) + '">'; lb.onclick = () => lb.remove(); document.body.appendChild(lb);
+  });
+  function regen() { if (busy || !cur) return; const l = cur.m.at(-1), g = l && l.g; if (l.r !== 'user') cur.m.pop(); msgs.lastElementChild?.remove(); save(); g ? genImage('', g) : ask(); }
 
   function editLast() {
     if (busy || !cur) return;
@@ -151,7 +220,7 @@
   $('#exs').onclick = e => { const c = e.target.closest('.chip'); if (c) send(c.textContent); };
   $('#opts').onclick = e => { const c = e.target.closest('.chip'); if (!c) return; const on = c.classList.contains('on'); $$('#opts .chip').forEach(x => x.classList.remove('on')); if (!on) c.classList.add('on'); style = on ? '' : c.textContent; };
   $('#mode').onclick = e => { e.stopPropagation(); const o = $('#mm').classList.toggle('on'); $('#mode').setAttribute('aria-expanded', o); };
-  $('#mm').onclick = e => { const b = e.target.closest('.mi'); if (!b) return; $$('.mi').forEach(x => x.classList.remove('on')); b.classList.add('on'); mode = b.dataset.id; $('#mn').textContent = b.textContent; $('#mm').classList.remove('on'); if (!cur || !cur.m.length) render(); };
+  $('#mm').onclick = e => { const b = e.target.closest('.mi'); if (!b) return; $$('.mi').forEach(x => x.classList.remove('on')); b.classList.add('on'); mode = b.dataset.id; $('#mn').textContent = b.textContent; q.placeholder = mode === 'gambar' ? 'Deskripsikan gambar yang ingin dibuat\u2026' : 'Tulis pesan atau lampirkan file\u2026'; $('#mm').classList.remove('on'); if (!cur || !cur.m.length) render(); };
   document.addEventListener('click', e => { if (!e.target.closest('.mw')) $('#mm').classList.remove('on'); const c = e.target.closest('[data-cp]'); if (c) copy(c.parentElement.querySelector('code').textContent); });
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition; let rec = null;
   $('#mic').onclick = () => {
