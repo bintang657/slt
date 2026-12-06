@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="id"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#000"><link rel="manifest" href="manifest.json"><link rel="icon" type="image/png" href="assets/icon-192.png?v=7"><link rel="apple-touch-icon" href="assets/icon-192.png?v=7">
+<meta name="theme-color" content="#000"><link rel="manifest" href="manifest.json"><link rel="icon" type="image/png" href="assets/icon-192.png?v=8"><link rel="apple-touch-icon" href="assets/icon-192.png?v=8">
 <title>Slate</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600&family=Sora:wght@600;700;800&display=swap" rel="stylesheet">
@@ -211,7 +211,6 @@ body.busy .bg{filter:brightness(1.6)}
 .chip,.ic,.mi,.hit,.btn{position:relative;overflow:hidden}
 .rp{position:absolute;width:10px;height:10px;border-radius:50%;pointer-events:none;background:rgba(255,255,255,.4);transform:translate(-50%,-50%) scale(0);animation:rpl .75s var(--ease) forwards}
 @keyframes rpl{to{transform:translate(-50%,-50%) scale(30);opacity:0}}
-.m.a:last-child:not(:has(.acts)){animation:in .55s var(--ease) both}
 .hi{background:linear-gradient(100deg,#fff 20%,#8d9199,#fff 50%,#8d9199 80%) 0 0/250% 100%;-webkit-background-clip:text;background-clip:text}
 /* ===== v5: tata letak ala Claude ===== */
 #app{grid-template-columns:288px minmax(0,1fr);gap:0;padding:0;max-width:none;perspective:none!important}
@@ -349,7 +348,7 @@ header h1{text-align:center}
 #view.fresh #exs .chip{width:100%;text-align:left;border-radius:16px;padding:12px 16px;font-size:14px;background:rgba(255,255,255,.05)}
 }
 /* ===== v7: logo, cahaya tepi tombol, animasi halus ===== */
-html{-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+html{-webkit-font-smoothing:antialiased}
 /* logo: gambar mengisi penuh kotaknya (tidak lagi mengecil) */
 .logo{flex:none}
 .logo img{width:100%;height:100%;object-fit:contain;display:block;-webkit-user-drag:none;user-select:none;pointer-events:none}
@@ -390,7 +389,7 @@ body.busy #go::after{transform:none;opacity:1}
 /* pesan masuk: lembut, tanpa blur berat */
 @keyframes in{from{opacity:0;transform:translateY(14px) scale(.97);filter:blur(4px)}}
 @keyframes inR{from{opacity:0;transform:translateX(20px) scale(.94);filter:blur(3px)}}
-.m.a,.m.a:last-child:not(:has(.acts)){animation:in .7s var(--ease) both}
+.m.a{animation:in .7s var(--ease) both}
 .m.u{animation:inR .6s var(--spring) both}
 body.busy #msgs{scroll-behavior:auto}
 /* indikator berpikir */
@@ -444,10 +443,33 @@ conic-gradient(from calc(var(--a) + 180deg),transparent 0 60%,rgba(var(--lt),.1)
 @media(min-width:761px){#nav{animation:slideIn 1s var(--ease) both}}
 .bar{animation:riseIn 1s var(--spring) .2s both}
 header{animation:dropIn .9s var(--ease) .1s both}
+/* ===== v10: optimasi performa (tampilan & animasi tetap sama) ===== */
+/* cahaya tepi: lapisan yang berputar lewat GPU, bukan gradien yang digambar ulang tiap frame */
+.chip::before,.ic::before,.mode::before,.cbox::before{content:none!important;display:none!important}
+.eg{position:absolute;inset:0;border-radius:inherit;padding:2px;pointer-events:none;z-index:2;overflow:hidden;-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
+.ei{position:absolute;left:50%;top:50%;width:var(--s,240px);height:var(--s,240px);margin:calc(var(--s,240px)/-2) 0 0 calc(var(--s,240px)/-2);display:block;will-change:transform;
+background:conic-gradient(transparent 0,rgba(var(--lt),.12) 8%,rgba(var(--lt),.6) 19%,rgba(var(--lt),1) 24%,transparent 25% 50%,rgba(var(--lt),.1) 58%,rgba(var(--lt),.45) 69%,rgba(var(--lt),.9) 74%,transparent 75% 100%);
+animation:spinc var(--edge,4.6s) linear infinite;animation-delay:var(--ed,0s)}
+@keyframes spinc{to{transform:rotate(360deg)}}
+.cbox>.eg{inset:-1px;opacity:0;transition:opacity .6s var(--ease)}
+.cbox:focus-within>.eg,body.busy .cbox>.eg{opacity:1}
+/* backdrop-filter di atas latar hitam tidak terlihat tetapi mahal */
+.glass,.cbox,#nav,main{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+#pal .pbox.glass{-webkit-backdrop-filter:blur(24px) saturate(170%)!important;backdrop-filter:blur(24px) saturate(170%)!important}
+/* kilau komposer saat sibuk: hanya opacity (ringan) */
+.cbox::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;box-shadow:0 12px 46px -10px rgba(255,255,255,.28),0 0 0 4px rgba(255,255,255,.07);opacity:0}
+body.busy .cbox{animation:none}
+body.busy .cbox::after{animation:pulseO 1.5s ease-in-out infinite alternate}
+@keyframes pulseO{from{opacity:.15}to{opacity:1}}
+/* riwayat: animasi ringan, tidak ikut digambar bila di luar layar */
+.hit{animation:inH .4s var(--ease) both;animation-delay:calc(var(--i,0)*25ms);content-visibility:auto;contain-intrinsic-size:auto 40px}
+@keyframes inH{from{opacity:0;transform:translateY(8px)}}
+/* animasi elemen tersembunyi dihentikan */
+#toast:not(.on)::before,#mm:not(.on)::before,#pal:not(.on) .pbox::before{animation-play-state:paused}
 </style></head><body>
 <div class="bg"><i></i><i></i><i></i><i></i></div><canvas id="fx"></canvas>
 <div id="app">
-<nav class="glass" id="nav"><div class="brand"><span class="bl"><div class="logo"><img src="assets/icon.png?v=7" alt="" class="lg"></div>Slate</span><button class="ic mic sm" id="sbc" aria-label="Tutup sidebar (Alt H)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></svg></button></div>
+<nav class="glass" id="nav"><div class="brand"><span class="bl"><div class="logo"><img src="assets/icon.png?v=8" alt="" class="lg"></div>Slate</span><button class="ic mic sm" id="sbc" aria-label="Tutup sidebar (Alt H)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></svg></button></div>
 <button class="sbi" id="nc2"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Chat baru</button>
 <button class="sbi" id="kb2"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>Cari alat</span><kbd>Ctrl K</kbd></button>
 <label class="srch"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg><input id="hq" placeholder="Cari riwayat…" aria-label="Cari riwayat" autocomplete="off"></label>

@@ -58,7 +58,7 @@
     view.classList.toggle('fresh', !m.length);
     $('#ttl').textContent = cur ? cur.t : '';
     if (!m.length) {
-      msgs.innerHTML = '<div class="empty"><div class="eh"><div class="logo"><img src="assets/icon.png?v=7" alt="" class="lg"></div><b class="hi">' + greet() + '</b></div></div>';
+      msgs.innerHTML = '<div class="empty"><div class="eh"><div class="logo"><img src="assets/icon.png?v=8" alt="" class="lg"></div><b class="hi">' + greet() + '</b></div></div>';
       $('#exs').innerHTML = mode === 'chat' ? EX.map(t => '<button class="chip">' + t + '</button>').join('') : '';
     } else {
       $('#exs').innerHTML = '';
@@ -84,7 +84,11 @@
 
   async function ask() {
     const el = bubble('a', '<div class="think">Slate sedang berpikir\u2026</div><div class="dots"><span></span><span></span><span></span></div>');
-    busy = true; document.body.classList.add('busy'); ac = new AbortController(); let out = '';
+    busy = true; document.body.classList.add('busy'); ac = new AbortController(); let out = '', tm = 0, dirty = false;
+    const near = () => msgs.scrollHeight - msgs.scrollTop - msgs.clientHeight < 140;
+    const paint = () => { tm = 0; if (!dirty) return; dirty = false; const s = near(); el.innerHTML = md(out); if (s) msgs.scrollTop = msgs.scrollHeight; };
+    const sched = () => { dirty = true; if (!tm) tm = setTimeout(() => requestAnimationFrame(paint), 50); };
+    const flush = () => { clearTimeout(tm); paint(); };
     try {
       const r = await fetch('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ac.signal,
         body: JSON.stringify({ mode, style, messages: cur.m.map(x => ({ role: x.r === 'user' ? 'user' : 'assistant', content: x.c })) }) });
@@ -96,13 +100,14 @@
         while ((i = buf.indexOf('\n')) >= 0) {
           const ln = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
           if (!ln.startsWith('data:')) continue; const d = ln.slice(5).trim(); if (d === '[DONE]') continue;
-          try { const t = JSON.parse(d).choices[0].delta.content; if (t) { out += t; el.innerHTML = md(out); msgs.scrollTop = msgs.scrollHeight; } } catch (_) {}
+          try { const t = JSON.parse(d).choices[0].delta.content; if (t) { out += t; sched(); } } catch (_) {}
         }
       }
+      flush();
       if (!out) throw new Error('Jawaban kosong');
     } catch (e) {
-      if (e.name === 'AbortError') { if (!out) el.remove(); }
-      else { out = out || 'Gagal: ' + e.message; el.innerHTML = esc(out); }
+      if (e.name === 'AbortError') { flush(); if (!out) el.remove(); }
+      else { clearTimeout(tm); dirty = false; out = out || 'Gagal: ' + e.message; el.innerHTML = esc(out); }
     }
     busy = false; document.body.classList.remove('busy');
     if (out && cur) { cur.m.push({ r: 'a', c: out }); save(); actions(el, out, true); }
@@ -133,7 +138,6 @@
   $('#go').onclick = () => busy ? ac.abort() : send(q.value);
   $('#nc2').onclick = $('#clr').onclick = newChat;
   $('#hbtn').onclick = () => nav(true); $('#sbc').onclick = $('#scrim').onclick = () => nav(false);
-  $('#kb2').onclick = () => $('#hq').focus();
   $('#hq').oninput = list;
   $('#exs').onclick = e => { const c = e.target.closest('.chip'); if (c) send(c.textContent); };
   $('#opts').onclick = e => { const c = e.target.closest('.chip'); if (!c) return; const on = c.classList.contains('on'); $$('#opts .chip').forEach(x => x.classList.remove('on')); if (!on) c.classList.add('on'); style = on ? '' : c.textContent; };
@@ -161,6 +165,48 @@
     d.style.left = (e.clientX - r.left) + 'px'; d.style.top = (e.clientY - r.top) + 'px';
     t.appendChild(d); setTimeout(() => d.remove(), 800);
   }, { passive: true });
+  // cahaya tepi tombol: lapisan berputar (GPU) di dalam cincin bermasker
+  const EDGE = '.chip,.ic,.mode,.cbox';
+  const ro = window.ResizeObserver ? new ResizeObserver(es => es.forEach(en => { const g = en.target.querySelector(':scope>.eg'); if (g) g.style.setProperty('--s', Math.ceil(Math.hypot(en.contentRect.width, en.contentRect.height) + 6) + 'px'); })) : null;
+  function edge(el) { if (el.__eg) return; el.__eg = 1; const g = document.createElement('span'); g.className = 'eg'; g.setAttribute('aria-hidden', 'true'); g.innerHTML = '<i class="ei"></i>'; el.appendChild(g); if (ro) ro.observe(el); else g.style.setProperty('--s', '420px'); }
+  function scan(r) { if (r.matches && r.matches(EDGE)) edge(r); if (r.querySelectorAll) r.querySelectorAll(EDGE).forEach(edge); }
+  scan(document.body);
+  new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => { if (n.nodeType === 1) scan(n); }))).observe(document.body, { childList: true, subtree: true });
+  // palet "Cari alat" (Ctrl K)
+  const pal = $('#pal'), pq = $('#pq'), pl = $('#pl'); let pi = 0, pItems = [];
+  function palRender() {
+    const f = pq.value.trim().toLowerCase(); pItems = $$('#mm .mi').filter(b => b.textContent.trim().toLowerCase().includes(f));
+    pi = Math.min(pi, Math.max(0, pItems.length - 1)); pl.innerHTML = '';
+    if (!pItems.length) { pl.innerHTML = '<p class="note">Alat tidak ditemukan.</p>'; return; }
+    pItems.forEach((b, i) => { const d = document.createElement('button'); d.className = 'pi' + (i === pi ? ' on' : ''); d.innerHTML = '<span class="e">' + b.querySelector('.e').innerHTML + '</span><div><b></b><small>Pindah ke mode ini</small></div>'; d.querySelector('b').textContent = b.textContent.trim(); d.onclick = () => palPick(b); pl.appendChild(d); });
+  }
+  function palOpen() { if (innerWidth <= 760) nav(false); pal.classList.add('on'); pq.value = ''; pi = 0; palRender(); setTimeout(() => pq.focus(), 60); }
+  function palClose() { pal.classList.remove('on'); pq.blur(); }
+  function palPick(b) { palClose(); b.click(); q.focus(); }
+  pq.oninput = () => { pi = 0; palRender(); };
+  pq.onkeydown = e => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (pItems.length) { pi = (pi + (e.key === 'ArrowDown' ? 1 : -1) + pItems.length) % pItems.length; palRender(); pl.children[pi] && pl.children[pi].scrollIntoView({ block: 'nearest' }); } }
+    else if (e.key === 'Enter') { e.preventDefault(); if (pItems[pi]) palPick(pItems[pi]); }
+  };
+  pal.onclick = e => { if (e.target === pal) palClose(); };
+  $('#kb2').onclick = palOpen;
+  // pintasan papan ketik
+  addEventListener('keydown', e => {
+    const k = (e.key || '').toLowerCase();
+    if ((e.ctrlKey || e.metaKey) && k === 'k') { e.preventDefault(); pal.classList.contains('on') ? palClose() : palOpen(); }
+    else if (e.altKey && k === 'h') { e.preventDefault(); nav(innerWidth <= 760 ? !document.body.classList.contains('nav-open') : document.body.classList.contains('nosb')); }
+    else if (e.altKey && k === 'n') { e.preventDefault(); newChat(); }
+    else if (k === 'escape') { palClose(); $('#mm').classList.remove('on'); $('#mode').setAttribute('aria-expanded', 'false'); }
+  });
+  // profil: ketuk untuk mengganti nama
+  function setName(n) { $('#pn').textContent = n || 'Pengguna'; $('#av').textContent = (n || 'S').trim().charAt(0).toUpperCase() || 'S'; }
+  try { const n = localStorage.getItem('slate:name'); if (n) setName(n); } catch (e) {}
+  $('#prof').onclick = () => {
+    const p = $('#pn'); if (p.isContentEditable) return;
+    p.contentEditable = 'true'; p.focus(); const r = document.createRange(); r.selectNodeContents(p); const s = getSelection(); s.removeAllRanges(); s.addRange(r); toast('Ketik nama lalu tekan Enter');
+    p.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); p.blur(); } };
+    p.onblur = () => { p.contentEditable = 'false'; const n = p.textContent.trim().slice(0, 20); try { n ? localStorage.setItem('slate:name', n) : localStorage.removeItem('slate:name'); } catch (e) {} setName(n); getSelection().removeAllRanges(); };
+  };
   if (innerWidth > 760) document.body.classList.remove('nosb');
   render();
 })();
