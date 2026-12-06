@@ -58,7 +58,7 @@
     view.classList.toggle('fresh', !m.length);
     $('#ttl').textContent = cur ? cur.t : '';
     if (!m.length) {
-      msgs.innerHTML = '<div class="empty"><div class="eh"><div class="logo"><img src="assets/icon.png?v=4" alt="" class="lg"></div><b class="hi">' + greet() + '</b></div></div>';
+      msgs.innerHTML = '<div class="empty"><div class="eh"><div class="logo"><img src="assets/icon.png?v=7" alt="" class="lg"></div><b class="hi">' + greet() + '</b></div></div>';
       $('#exs').innerHTML = mode === 'chat' ? EX.map(t => '<button class="chip">' + t + '</button>').join('') : '';
     } else {
       $('#exs').innerHTML = '';
@@ -149,9 +149,14 @@
     rec.onend = rec.onerror = () => { $('#mic').classList.remove('rec'); rec = null; };
     rec.start();
   };
+  // cadangan untuk WebView lama tanpa @property: putar sudut lewat JS
+  if (!(window.CSS && CSS.registerProperty)) {
+    document.documentElement.classList.add('noprop');
+    const t0 = performance.now(); (function tick(t) { document.documentElement.style.setProperty('--a', (((t - t0) / 4600) % 1 * 360).toFixed(1) + 'deg'); requestAnimationFrame(tick); })(t0);
+  }
   // riak sentuhan halus pada tombol
   document.addEventListener('pointerdown', e => {
-    const t = e.target.closest('.chip,.ic,.mi,.hit,.btn'); if (!t || matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+    const t = e.target.closest('.chip,.ic,.mi,.hit,.btn'); if (!t) return;
     const r = t.getBoundingClientRect(), d = document.createElement('span'); d.className = 'rp';
     d.style.left = (e.clientX - r.left) + 'px'; d.style.top = (e.clientY - r.top) + 'px';
     t.appendChild(d); setTimeout(() => d.remove(), 800);
