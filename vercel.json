@@ -1,7 +1,7 @@
 {
   "headers": [
     {
-      "source": "/(index.html|shimmer.js|compat.js|manifest.json)",
+      "source": "/(index.html|app.js|manifest.json)",
       "headers": [{ "key": "Cache-Control", "value": "no-cache, must-revalidate" }]
     },
     {

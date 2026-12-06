@@ -58,7 +58,7 @@
     view.classList.toggle('fresh', !m.length);
     $('#ttl').textContent = cur ? cur.t : '';
     if (!m.length) {
-      msgs.innerHTML = '<div class="empty"><div class="eh"><div class="logo"><img src="assets/icon.png" alt="" class="lg"></div><b class="hi">' + greet() + '</b></div></div>';
+      msgs.innerHTML = '<div class="empty"><div class="eh"><div class="logo"><img src="assets/icon.png?v=4" alt="" class="lg"></div><b class="hi">' + greet() + '</b></div></div>';
       $('#exs').innerHTML = mode === 'chat' ? EX.map(t => '<button class="chip">' + t + '</button>').join('') : '';
     } else {
       $('#exs').innerHTML = '';
@@ -72,7 +72,7 @@
     if (!items.length) { hl.innerHTML = '<p class="note">' + (chats.length ? 'Tidak ditemukan.' : 'Belum ada riwayat. Mulai chat dan percakapan akan tersimpan di sini.') + '</p>'; return; }
     hl.innerHTML = '';
     items.forEach(c => {
-      const d = document.createElement('div'); d.className = 'hit' + (cur && cur.id === c.id ? ' on' : '');
+      const d = document.createElement('div'); d.className = 'hit' + (cur && cur.id === c.id ? ' on' : ''); d.style.setProperty('--i', Math.min(items.indexOf(c), 12));
       d.innerHTML = '<span class="e">' + SV.chat + '</span><div><b></b></div><span class="ha"><button aria-label="Hapus">' + SV.x + '</button></span>';
       d.querySelector('b').textContent = c.t;
       d.onclick = e => { if (e.target.closest('.ha')) { chats = chats.filter(z => z.id !== c.id); save(); if (cur && cur.id === c.id) cur = null; render(); return; } if (busy) return; cur = c; render(); nav(false); };
@@ -149,6 +149,13 @@
     rec.onend = rec.onerror = () => { $('#mic').classList.remove('rec'); rec = null; };
     rec.start();
   };
+  // riak sentuhan halus pada tombol
+  document.addEventListener('pointerdown', e => {
+    const t = e.target.closest('.chip,.ic,.mi,.hit,.btn'); if (!t || matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+    const r = t.getBoundingClientRect(), d = document.createElement('span'); d.className = 'rp';
+    d.style.left = (e.clientX - r.left) + 'px'; d.style.top = (e.clientY - r.top) + 'px';
+    t.appendChild(d); setTimeout(() => d.remove(), 800);
+  }, { passive: true });
   if (innerWidth > 760) document.body.classList.remove('nosb');
   render();
 })();
