@@ -286,7 +286,8 @@ window.ATT = (function () {
   addEventListener('dragover', e => { if (hasFiles(e)) { e.preventDefault(); if (dz) dz.classList.add('on'); } });
   addEventListener('dragleave', e => { if (!e.relatedTarget && dz) dz.classList.remove('on'); });
   addEventListener('drop', e => { if (hasFiles(e)) { e.preventDefault(); if (dz) dz.classList.remove('on'); add(e.dataTransfer.files); } });
-  document.addEventListener('paste', e => { const fs = [...((e.clipboardData && e.clipboardData.files) || [])]; if (fs.length) { e.preventDefault(); add(fs); } });
+  // hanya ambil alih paste bila clipboard berisi file TANPA teks (mis. screenshot); salinan dari Excel/Word membawa teks + gambar dan harus tetap tertempel sebagai teks
+  document.addEventListener('paste', e => { const cd = e.clipboardData, fs = [...((cd && cd.files) || [])]; if (fs.length && !((cd.getData('text/plain') || '').trim())) { e.preventDefault(); add(fs); } });
 
   const api = { add, state, take, clear, restore, forget, fl, pack, imgCount, toast: null };
   return api;

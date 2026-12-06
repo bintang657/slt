@@ -6,8 +6,11 @@
   const KEY = 'slate:v2';
   let chats = [], cur = null, mode = 'chat', style = '', ac = null, busy = false;
   try { chats = JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (e) { chats = []; }
-  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(chats.slice(0, 50))); } catch (e) {} };
-  const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const save = () => {
+    while (chats.length > 50) dropChat(chats.pop()); // batasi 50 chat; lampiran & gambar milik chat yang dibuang ikut dihapus
+    try { localStorage.setItem(KEY, JSON.stringify(chats)); } catch (e) { if (!save.warned) { save.warned = 1; toast('Penyimpanan penuh: chat terbaru mungkin tidak tersimpan. Hapus beberapa chat lama.'); } }
+  };
+  const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'); // kutip ikut di-escape agar tidak bisa menyuntik atribut di href
   const toast = t => { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), 1800); };
   ATT.toast = toast;
   const copy = t => (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast('Tersalin'), () => toast('Gagal menyalin'));
@@ -82,7 +85,7 @@
       const d = document.createElement('div'); d.className = 'hit' + (cur && cur.id === c.id ? ' on' : ''); d.dataset.id = c.id; d.style.setProperty('--i', Math.min(items.indexOf(c), 12));
       d.innerHTML = '<span class="e">' + SV.chat + '</span><div><b></b></div><span class="ha"><button aria-label="Hapus">' + SV.x + '</button></span>';
       d.querySelector('b').textContent = c.t;
-      d.onclick = e => { if (e.target.closest('.ha')) { chats = chats.filter(z => z.id !== c.id); c.m.forEach(x => (x.f || []).forEach(f => ATT.forget(f.id))); save(); if (cur && cur.id === c.id) cur = null; render(); return; } if (busy) return; cur = c; render(); nav(false); };
+      d.onclick = e => { if (e.target.closest('.ha')) { chats = chats.filter(z => z.id !== c.id); dropChat(c); save(); if (cur && cur.id === c.id) cur = null; render(); return; } if (busy) return; cur = c; render(); nav(false); };
       hl.appendChild(d);
     });
     FX.list(hl);
@@ -115,7 +118,11 @@
       if (!out) throw new Error('Jawaban kosong');
     } catch (e) {
       if (e.name === 'AbortError') { flush(); if (!out) el.remove(); }
-      else { clearTimeout(tm); dirty = false; out = out || 'Gagal: ' + e.message; el.innerHTML = esc(out); }
+      else if (out) { flush(); toast('Jawaban terputus: ' + e.message); } // bagian yang sudah diterima tetap disimpan
+      else { // gagal total: tampilkan pesan + tombol Ulangi, dan JANGAN simpan sebagai jawaban asisten
+        clearTimeout(tm); dirty = false; el.innerHTML = esc('Gagal: ' + e.message);
+        const a = document.createElement('div'); a.className = 'acts'; a.innerHTML = '<button class="rg" data-a="rg" aria-label="Ulangi">' + SV.rg + '</button>'; a.onclick = () => regen(); el.appendChild(a);
+      }
     }
     busy = false; document.body.classList.remove('busy');
     if (out && cur) { cur.m.push({ r: 'a', c: out }); save(); actions(el, out, true); }
@@ -123,6 +130,7 @@
   }
   function send(text) {
     text = (text || '').trim(); if (busy) return;
+    if (text.length > 30000) toast('Pesan sangat panjang: bagian tengahnya akan dipotong. Lampirkan sebagai file bila perlu.');
     const st = ATT.state(); if (st.loading) return toast('Tunggu, file masih dibaca\u2026');
     if (!text && !st.ok) { if (st.bad) toast('File gagal dibaca'); return; }
     const files = ATT.take(); if (ATT.imgCount(files) > 4) toast('Hanya 4 gambar pertama yang dibaca');
@@ -137,14 +145,17 @@
   const OLD_IMG = 'https://image.pollinations.ai/prompt/'; // riwayat lama (sebelum perbaikan)
   const RATIOS = { '1:1': [1024, 1024], '16:9': [1344, 768], '9:16': [768, 1344], '4:3': [1152, 864], '3:4': [864, 1152] };
   const wantsImage = t => {
-    if (t.length > 400 || /\b(prompt|kode|code|html|css|svg|javascript|deskripsi|jelaskan|analisis|artikel|cerita|puisi|tabel|rumus|cara|bagaimana|apa itu)\b/i.test(t)) return false;
+    if (t.length > 400 || /\b(prompt|kode|code|html|css|svg|javascript|deskripsi|jelaskan|analisis|artikel|cerita|puisi|tabel|rumus|cara|bagaimana|apa itu|caption|cv|resume|email|surat|jadwal|posting|hashtag|lamaran|presentasi|slide|ide|nama|judul)\b/i.test(t)) return false;
     return /\b(gambarkan|lukiskan|ilustrasikan|generate (an? )?image|draw)\b/i.test(t) ||
-      (/\b(buat(kan|in)?|bikin(kan|in)?|generate|hasilkan|create|make)\b/i.test(t) && /\b(gambar|foto|ilustrasi|logo|poster|wallpaper|lukisan|ikon|icon|sketsa|kartun|maskot|image|picture|photo)\b/i.test(t));
+      /\b(buat(kan|in)?|bikin(kan|in)?|generate|hasilkan|create|make)\s+(?:\S+\s+){0,2}?(gambar|foto|ilustrasi|logo|poster|wallpaper|lukisan|ikon|icon|sketsa|kartun|maskot|image|picture|photo)\b/i.test(t); // kata benda gambar harus berdekatan dengan kata kerja membuat
   };
   const guessRatio = t => /\b(hp|ponsel|story|vertikal|9:16)\b/i.test(t) ? '9:16' : /\b(banner|youtube|sampul|lanskap|landscape|16:9|laptop|desktop)\b/i.test(t) ? '16:9' : /\b(poster|potret|portrait|3:4)\b/i.test(t) ? '3:4' : '1:1';
   const safeG = g => g && typeof g.prompt === 'string' && ((typeof g.id === 'string' && /^[a-z0-9]{6,40}$/.test(g.id)) || (typeof g.url === 'string' && g.url.indexOf(OLD_IMG) === 0)) ? g : null;
   // Gambar disimpan di IndexedDB (localStorage terlalu kecil); riwayat hanya menyimpan id + prompt.
-  const GDB = () => new Promise((ok, no) => { try { const r = indexedDB.open('slate-img', 1); r.onupgradeneeded = () => r.result.createObjectStore('i'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); } catch (e) { no(e); } });
+  let gdbP; // satu koneksi dipakai ulang (sebelumnya membuka koneksi baru tiap panggilan)
+  const GDB = () => gdbP || (gdbP = new Promise((ok, no) => { try { const r = indexedDB.open('slate-img', 1); r.onupgradeneeded = () => r.result.createObjectStore('i'); r.onsuccess = () => ok(r.result); r.onerror = () => { gdbP = null; no(r.error); }; } catch (e) { gdbP = null; no(e); } }));
+  const gDel = async id => { try { const d = await GDB(); await new Promise(ok => { const t = d.transaction('i', 'readwrite'); t.objectStore('i').delete(id); t.oncomplete = t.onerror = t.onabort = ok; }); } catch (e) {} };
+  const dropChat = c => (c.m || []).forEach(x => { (x.f || []).forEach(f => ATT.forget(f.id)); if (x.g && x.g.id) gDel(x.g.id); }); // hapus lampiran & gambar milik sebuah chat
   const gPut = async (id, blob) => { try { const d = await GDB(); await new Promise(ok => { const t = d.transaction('i', 'readwrite'); t.objectStore('i').put(blob, id); t.oncomplete = t.onerror = t.onabort = ok; }); } catch (e) {} };
   const gGet = async id => { try { const d = await GDB(); return await new Promise(ok => { const q = d.transaction('i').objectStore('i').get(id); q.onsuccess = () => ok(q.result || null); q.onerror = () => ok(null); }); } catch (e) { return null; } };
   async function fetchImg(p, wh, seed, sg) { // minta server membuat gambar; ulangi sekali bila sibuk
@@ -174,8 +185,8 @@
   async function dl(g) {
     if (!g) return;
     try {
-      const b = g.url ? await (await fetch(g.url)).blob() : await gGet(g.id); if (!b) throw new Error('kosong');
-      const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'slate-' + (g.seed || Date.now()) + '.jpg'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); toast('Gambar diunduh');
+      const b = g.url ? await (await fetch(g.url)).blob() : await gGet(g.id); if (!b) throw new Error('kosong'); const ext = /png/.test(b.type) ? 'png' : /webp/.test(b.type) ? 'webp' : 'jpg';
+      const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'slate-' + (g.seed || Date.now()) + '.' + ext; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); toast('Gambar diunduh');
     } catch (e) { toast('Tekan lama gambar untuk menyimpan'); }
   }
   async function genImage(text, redo) {
@@ -223,7 +234,7 @@
     if (navigator.share) navigator.share({ title: cur.t, text }).catch(() => {}); else copy(text).then(() => toast('Percakapan tersalin'));
   }
   q.oninput = () => { q.style.height = 'auto'; q.style.height = Math.min(q.scrollHeight, 220) + 'px'; };
-  q.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && innerWidth > 760) { e.preventDefault(); send(q.value); } };
+  q.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && innerWidth > 760) { e.preventDefault(); send(q.value); } };
   $('#go').onclick = () => busy ? ac.abort() : send(q.value);
   $('#nc2').onclick = $('#clr').onclick = newChat;
   $('#hbtn').onclick = () => nav(true); $('#sbc').onclick = $('#scrim').onclick = () => nav(false);
