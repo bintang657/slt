@@ -43,6 +43,7 @@ module.exports = async (req, res) => {
   const ip = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || 'x';
   const now = Date.now(), arr = (hits.get(ip) || []).filter(t => now - t < 60000);
   if (arr.length >= 8) return res.status(429).json({ error: 'Terlalu banyak permintaan gambar, coba lagi sebentar' });
+  if (hits.size > 2000) for (const [k, v] of hits) if (!v.length || now - v[v.length - 1] > 60000) hits.delete(k); // jaga Map tidak membesar tanpa batas
   arr.push(now); hits.set(ip, arr);
 
   const b = req.body || {};

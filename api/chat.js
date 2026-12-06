@@ -27,6 +27,7 @@ module.exports = async (req, res) => {
   const ip = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || 'x';
   const now = Date.now(), arr = (hits.get(ip) || []).filter(t => now - t < 60000);
   if (arr.length >= 20) return res.status(429).json({ error: 'Terlalu banyak permintaan, coba lagi sebentar' });
+  if (hits.size > 2000) for (const [k, v] of hits) if (!v.length || now - v[v.length - 1] > 60000) hits.delete(k); // jaga Map tidak membesar tanpa batas
   arr.push(now); hits.set(ip, arr);
 
   const b = req.body || {};
@@ -110,7 +111,7 @@ module.exports = async (req, res) => {
       let d = ''; try { d = ((await r.json()).error || {}).message || ''; } catch (e) {}
       const em = r.status === 413 ? 'Lampiran terlalu besar untuk model. Coba file yang lebih kecil atau kirim bagian tertentu saja.'
         : r.status === 429 ? 'Kuota model sedang penuh (atau lampiran melewati batas token per menit). Tunggu sebentar atau kirim file yang lebih kecil.'
-        : images.length && (r.status === 404 || r.status === 400) ? 'Tidak ada model gambar yang bisa dipakai di akun Groq kamu. Isi GROQ_VISION_MODEL di Vercel dengan model gambar yang aktif lalu redeploy.' + (d ? ' (' + d.slice(0, 100) + ')' : '')
+        : images.length && (r.status === 404 || (r.status === 400 && /model/i.test(d))) ? 'Tidak ada model gambar yang bisa dipakai di akun Groq kamu. Isi GROQ_VISION_MODEL di Vercel dengan model gambar yang aktif lalu redeploy.' + (d ? ' (' + d.slice(0, 100) + ')' : '')
         : 'Layanan AI menolak permintaan (' + r.status + ')' + (d ? ': ' + d.slice(0, 140) : '');
       return res.status(502).json({ error: em });
     }
