@@ -7,7 +7,9 @@ const SIZES = new Set(['1024x1024', '1344x768', '768x1344', '1152x864', '864x115
 const MAX_BYTES = 4300000; // batas respons Vercel 4,5 MB
 
 // Urutan = prioritas. Phoenix dikenal paling setia pada prompt (dan teks dalam gambar); bila tidak tersedia di akun, lanjut ke berikutnya.
-const CF_MODELS = ['@cf/leonardo/phoenix-1.0', '@cf/leonardo/lucid-origin', '@cf/stabilityai/stable-diffusion-xl-base-1.0', '@cf/bytedance/stable-diffusion-xl-lightning'];
+// CATATAN: SDXL base & SDXL lightning sudah DIHENTIKAN Cloudflare (balasan 410), jadi dihapus dari daftar.
+// Bila perlu mengganti model tanpa deploy ulang kode, isi env CF_IMG_MODELS (pisahkan dengan koma) di Vercel.
+const CF_MODELS = ['@cf/leonardo/phoenix-1.0', '@cf/leonardo/lucid-origin'];
 const PL_MODELS = ['qwen/qwen-image', 'tongyi-mai/z-image-turbo'];
 const noFlux = l => l.filter(m => !/flux/i.test(m));
 const list = (env, def) => { const l = String(process.env[env] || '').split(',').map(s => s.trim()).filter(Boolean); return noFlux(l.length ? l : def); };
@@ -60,6 +62,7 @@ module.exports = async (req, res) => {
   if (!plan.length) return res.status(500).json({ error: 'Belum ada kunci gambar di Vercel. Isi CF_ACCOUNT_ID + CF_API_TOKEN (Cloudflare, gratis).' });
 
   let msg = 'Layanan gambar tidak merespons', code = 502, authBad = new Set();
+  const tried = []; // catatan tiap percobaan, supaya kegagalan model awal tidak tertutup oleh model terakhir
   const t0 = Date.now(), LIMIT = Number(process.env.IMG_DEADLINE_MS) || 55000; // harus di bawah maxDuration (60 dtk) di vercel.json
   for (const [prov, model, fn] of plan) {
     if (authBad.has(prov)) continue;
@@ -68,17 +71,20 @@ module.exports = async (req, res) => {
     const ac = new AbortController(), tm = setTimeout(() => ac.abort(), Math.min(45000, left));
     try {
       const out = await fn(model, prompt, w, h, seed, ac.signal);
-      if (out.buf.length > MAX_BYTES) { msg = 'Gambar terlalu besar'; continue; }
+      if (out.buf.length > MAX_BYTES) { msg = 'Gambar terlalu besar'; tried.push(model + ':terlalu-besar'); continue; }
       res.setHeader('Content-Type', out.type); res.setHeader('X-Image-Model', model); res.setHeader('Cache-Control', 'no-store');
       return res.status(200).send(out.buf);
     } catch (e) {
       const s = e.status;
+      tried.push(model + ':' + (e.name === 'AbortError' ? 'timeout' : (s || 'error')));
       if (e.name === 'AbortError') { msg = 'Pembuatan gambar terlalu lama, coba lagi'; code = 504; }
       else if (s === 401) { authBad.add(prov); msg = (prov === 'cf' ? 'CF_API_TOKEN' : 'POLLINATIONS_KEY') + ' ditolak. Periksa kunci di Vercel'; code = 500; }
       else if (s === 429) { msg = 'Batas permintaan per menit tercapai, coba lagi sebentar lagi'; code = 429; }
       else if (s === 402 || s === 403) { msg = 'Jatah gratis habis atau model ini berbayar'; code = 402; } // coba model berikutnya
+      else if (s === 404 || s === 410) { msg = 'Model gambar sudah dihentikan penyedia (' + s + '). Perbarui daftar model (env CF_IMG_MODELS)'; code = 502; } // model hilang: lanjut ke model berikutnya
       else { msg = 'Server gambar menolak (' + (s || 'error') + ')'; code = 502; }
     } finally { clearTimeout(tm); }
   }
-  res.status(code).json({ error: msg });
+  console.error('[image] semua model gagal:', tried.join(', '));
+  res.status(code).json({ error: msg, tried });
 };
