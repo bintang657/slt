@@ -22,6 +22,23 @@ Kamu punya alat pencarian internet (browser_search) dan boleh memakainya sendiri
 - Dasarkan jawaban pada isi halaman yang kamu temukan; bila sumber saling bertentangan atau tidak ada hasil, katakan terus terang. Jangan mengarang URL.
 - Setelah jawaban, tulis baris "Sumber:" berisi 1-4 tautan markdown [judul](url) yang benar-benar kamu pakai. Tanpa pencarian, jangan tulis "Sumber:".
 - Sebut tanggal/waktu data bila relevan. Jawaban tetap ringkas dan memakai bahasa pengguna.`;
+// Keluaran file: model menulis blok [[FILE: nama.ext]] ... [[/FILE]]; browser mengubahnya jadi tombol unduh (docx/xlsx/pdf/pptx/zip dibuat di browser).
+const FILE_OUT = `KIRIM FILE KE PENGGUNA.
+Kamu BISA mengirim file. Bila pengguna meminta file/dokumen/berkas/unduhan atau menyebut format (pdf, docx, xlsx, csv, pptx, txt, json, html, kode, zip, dll), tulis isi file dalam blok persis seperti ini, lalu pengguna otomatis mendapat tombol unduh:
+[[FILE: nama.ext]]
+isi file
+[[/FILE]]
+Aturan:
+- Tulis isi MENTAH di dalam blok, tanpa pembungkus \`\`\` dan tanpa dipotong. Jangan menaruh penanda blok di dalam isi.
+- Nama file singkat tanpa spasi (pakai - atau _), dengan ekstensi yang benar. Boleh beberapa blok sekaligus (pengguna juga dapat tombol "Unduh semua" ZIP). Untuk proyek multi-file, beri nama dengan folder, mis. [[FILE: app/index.html]].
+- Isi sesuai ekstensi: teks/kode/data (txt, md, csv, json, xml, yaml, html, css, js, py, sql, svg, ics, dll) = isi file apa adanya. .csv = baris CSV dengan koma.
+- .docx dan .pdf = Markdown ringan (# judul, ## subjudul, **tebal**, *miring*, daftar - atau 1., tabel | a | b |, kode \`\`\`).
+- .xlsx = data CSV (koma, baris pertama judul kolom). Rumus boleh ditulis diawali = (mis. =SUM(B2:B9)). Beberapa sheet: pisahkan dengan baris "## SHEET: Nama".
+- .pptx = slide dipisah baris --- ; tiap slide: "# Judul" lalu butir "- ..." (maks 6 butir singkat). Slide pertama "# Judul" + 1 baris subjudul.
+- .png/.jpg = tulis KODE SVG lengkap (diawali <svg ... viewBox=...>); browser mengubahnya menjadi gambar.
+- Tidak bisa dibuat: audio, video, foto/gambar realistis, aplikasi (.exe/.apk), file terenkripsi. Katakan terus terang dan tawarkan alternatif terdekat (mode Gambar untuk gambar, SVG, teks naskah).
+- Di luar blok tulis 1-2 kalimat pengantar saja; jangan mengulang isi file. Jangan pakai blok file untuk jawaban pendek biasa yang tidak diminta sebagai file.`;
+const WANTS_FILE = /\b(file|berkas|dokumen|document|unduh|download|ekspor|export|simpan|kirim(kan)?|pdf|docx?|word|xlsx?|excel|csv|tsv|pptx?|powerpoint|slide|zip|txt|json|xml|yaml|html|markdown|ics|vcf|svg|png|jpe?g)\b|\.[A-Za-z]{2,5}\b/i;
 const NO_SEARCH = 'Catatan: pencarian web sedang tidak tersedia untuk permintaan ini. Jangan mengaku sudah mencari. Untuk hal terkini, jelaskan batasan pengetahuanmu dan sarankan pengguna memeriksa sumber resmi.';
 const SKIP_SEARCH = new Set(['terjemah', 'ringkas', 'matematika']); // tugas murni transformasi: tidak perlu internet
 
@@ -84,8 +101,10 @@ module.exports = async (req, res) => {
   const prevUsers = raw.filter(m => m.role === 'user').slice(0, -1).slice(-3).map(m => m.content.slice(0, 1500));
   const skill = pick(b.mode, lastRaw && (lastRaw.content + ' ' + names), prevUsers);
   const styleText = typeof b.style === 'string' && Object.hasOwn(STYLES, b.style) ? STYLES[b.style] : ''; // hasOwn: kunci seperti "constructor" tidak lolos
+  const lastA = [...raw].reverse().find(m => m.role === 'assistant');
+  const useFile = WANTS_FILE.test((lastRaw ? lastRaw.content.slice(0, 3000) : '') + ' ' + names) || !!(lastA && lastA.content.includes('[[FILE:'));
   const useSearch = process.env.WEB_SEARCH !== 'off' && !images.length && !hasFiles && !SKIP_SEARCH.has(skill.id);
-  const system = `${BASE}\nHari ini ${today}.\n\n${skill.text}${styleText ? '\n\nGaya jawab: ' + styleText : ''}${hasFiles || images.length ? '\n\n' + FILE_RULES : ''}${useSearch ? '\n\n' + SEARCH_RULES : ''}`;
+  const system = `${BASE}\nHari ini ${today}.\n\n${skill.text}${styleText ? '\n\nGaya jawab: ' + styleText : ''}${hasFiles || images.length ? '\n\n' + FILE_RULES : ''}${useSearch ? '\n\n' + SEARCH_RULES : ''}${useFile ? '\n\n' + FILE_OUT : ''}`;
   const noSearchSys = system.replace(SEARCH_RULES, NO_SEARCH); // dipakai bila alat pencarian ditolak
   const textModel = process.env.GROQ_MODEL || 'openai/gpt-oss-20b';
   // Daftar model gambar: env > bawaan > hasil pencarian di akun Groq (hanya dicari bila yang pertama ditolak).
