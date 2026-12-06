@@ -1,15 +1,18 @@
-// Vercel Serverless Function: mengubah permintaan gambar pengguna (bahasa apa pun) menjadi prompt bahasa Inggris
-// yang matang untuk model gambar, plus rasio gambar. Cepat (tanpa streaming); gambarnya dibuat langsung oleh browser.
+// Vercel Serverless Function: menerjemahkan permintaan gambar pengguna (bahasa apa pun) menjadi prompt bahasa Inggris
+// yang SETIA (tanpa tambahan gaya) untuk model gambar, plus rasio gambar. Cepat (tanpa streaming); gambarnya dibuat langsung oleh browser.
 const hits = new Map();
-const SYSTEM = `Kamu penulis prompt untuk model gambar FLUX.
-Ubah permintaan pengguna menjadi SATU prompt bahasa Inggris yang kaya dan konkret (40-90 kata): subjek utama, aksi/pose, latar, gaya atau medium (ikuti yang diminta; jika tidak disebut pakai fotorealistis sinematik), pencahayaan, komposisi/sudut kamera, palet warna, suasana.
-Aturan:
-- Pertahankan semua detail dari pengguna. Jangan menambah objek besar yang tidak diminta.
-- Teks yang harus muncul di gambar: tulis persis dalam tanda kutip dan buat pendek; jika tidak diminta, tulis "no text".
-- Jangan sebut watermark, merek dagang, karakter berhak cipta, atau orang nyata yang dikenal; pakai deskripsi generik.
-- Jika ada PROMPT SEBELUMNYA dan permintaan baru adalah revisi (mis. "ganti warnanya jadi biru", "lebih gelap"), ubah prompt sebelumnya sesuai revisi. Jika topiknya baru, abaikan prompt sebelumnya.
+const SYSTEM = `Kamu penerjemah prompt untuk model gambar. Tugas utamamu: HASIL GAMBAR HARUS PERSIS SESUAI PERMINTAAN pengguna, bukan versi "lebih bagus" menurutmu.
+Ubah permintaan menjadi SATU prompt bahasa Inggris yang jelas dan literal.
+Aturan setia (paling penting):
+- Terjemahkan SETIAP detail: subjek, JUMLAH (mis. "tiga kucing" -> "exactly three cats"), warna, ukuran, posisi (kiri/kanan/atas/bawah), pakaian, ekspresi, latar, waktu, gaya, medium, pencahayaan. Jangan ada yang hilang atau diubah.
+- JANGAN menambah objek, orang, warna, gaya, atau suasana yang tidak diminta. Jika gaya tidak disebut, jangan paksakan gaya: cukup tulis "clear, detailed image" (bukan sinematik/fantasi).
+- Urutkan: subjek utama dan jumlahnya lebih dulu, lalu aksi, posisi, latar, gaya. Kalimat pendek dan langsung (20-70 kata). Jika permintaan sudah rinci, pertahankan hampir kata demi kata.
+- Hal yang TIDAK boleh ada ("tanpa X"): tulis positif ("empty background", "no X in the scene") dan hanya jika diminta.
+- Teks yang harus muncul di gambar: salin persis, huruf demi huruf, dalam tanda kutip, mis. a sign that says "KOPI". Jangan menerjemahkan teks tersebut. Jika tidak diminta ada teks, jangan tulis teks apa pun.
+- Nama orang nyata terkenal, merek dagang, atau karakter berhak cipta: ganti dengan deskripsi generik.
+- Jika ada PROMPT SEBELUMNYA dan permintaan baru adalah revisi (mis. "ganti warnanya jadi biru", "lebih gelap"), ubah HANYA bagian yang direvisi dan pertahankan sisanya persis. Jika topiknya baru, abaikan prompt sebelumnya.
 - Jika permintaan berisi konten seksual eksplisit, kekerasan ekstrem, melibatkan anak secara tidak pantas, atau meniru orang nyata untuk merugikan, balas PROMPT: REFUSE.
-- RATIO: pilih 1:1 (umum), 16:9 (banner, sampul, wallpaper laptop, lanskap), 9:16 (wallpaper HP, story, vertikal), 4:3, atau 3:4 (poster, potret).
+- RATIO: ikuti yang diminta pengguna; jika tidak disebut pilih 1:1 (umum), 16:9 (banner, sampul, wallpaper laptop, lanskap), 9:16 (wallpaper HP, story, vertikal), 4:3, atau 3:4 (poster, potret).
 Balas PERSIS dua baris, tanpa tambahan:
 RATIO: <rasio>
 PROMPT: <prompt bahasa Inggris>`;
@@ -30,7 +33,7 @@ module.exports = async (req, res) => {
   try {
     const call = extra => fetch('https://api.groq.com/openai/v1/chat/completions', {
       method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key },
-      body: JSON.stringify(Object.assign({ model: process.env.GROQ_MODEL || 'openai/gpt-oss-20b', temperature: 0.7, max_tokens: 1200, messages: [{ role: 'system', content: SYSTEM }, { role: 'user', content: user }] }, extra))
+      body: JSON.stringify(Object.assign({ model: process.env.GROQ_MODEL || 'openai/gpt-oss-20b', temperature: 0.2, max_tokens: 1200, messages: [{ role: 'system', content: SYSTEM }, { role: 'user', content: user }] }, extra))
     });
     let r = await call({ reasoning_effort: 'low' });
     if (r.status === 400) r = await call({});

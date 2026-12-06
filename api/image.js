@@ -1,0 +1,80 @@
+// Vercel Serverless Function: membuat gambar di server (kunci API tidak pernah sampai ke browser).
+// Penyedia 1 (utama, gratis, tanpa kartu): Cloudflare Workers AI  -> env CF_ACCOUNT_ID + CF_API_TOKEN
+// Penyedia 2 (cadangan, opsional)        : Pollinations           -> env POLLINATIONS_KEY
+// Model FLUX sengaja TIDAK dipakai (kurang setia pada prompt) dan otomatis disaring.
+const hits = new Map();
+const SIZES = new Set(['1024x1024', '1344x768', '768x1344', '1152x864', '864x1152']);
+const MAX_BYTES = 4300000; // batas respons Vercel 4,5 MB
+
+// Urutan = prioritas. Phoenix dikenal paling setia pada prompt (dan teks dalam gambar); bila tidak tersedia di akun, lanjut ke berikutnya.
+const CF_MODELS = ['@cf/leonardo/phoenix-1.0', '@cf/leonardo/lucid-origin', '@cf/stabilityai/stable-diffusion-xl-base-1.0', '@cf/bytedance/stable-diffusion-xl-lightning'];
+const PL_MODELS = ['qwen/qwen-image', 'tongyi-mai/z-image-turbo'];
+const noFlux = l => l.filter(m => !/flux/i.test(m));
+const list = (env, def) => { const l = String(process.env[env] || '').split(',').map(s => s.trim()).filter(Boolean); return noFlux(l.length ? l : def); };
+
+// Cloudflare: balasan bisa berupa biner gambar langsung, atau JSON {result:{image:"base64"}}.
+async function viaCloudflare(model, prompt, w, h, seed, sg) {
+  const id = process.env.CF_ACCOUNT_ID, tk = process.env.CF_API_TOKEN;
+  const url = 'https://api.cloudflare.com/client/v4/accounts/' + encodeURIComponent(id) + '/ai/run/' + model;
+  const guide = /leonardo/.test(model) ? 6 : /xl-base/.test(model) ? 7.5 : 0;
+  const bodies = [Object.assign({ prompt, width: w, height: h, seed }, guide ? { guidance: guide } : {}), { prompt, width: w, height: h }]; // bila ditolak (400), ulang dengan isian minimal
+  let last;
+  for (const body of bodies) {
+    const r = await fetch(url, { method: 'POST', signal: sg, headers: { Authorization: 'Bearer ' + tk, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const ct = r.headers.get('content-type') || '';
+    if (r.ok && /^image\//.test(ct)) return { buf: Buffer.from(await r.arrayBuffer()), type: ct.split(';')[0] };
+    if (r.ok) { const j = await r.json().catch(() => null), b64 = j && j.result && (j.result.image || (typeof j.result === 'string' && j.result)); if (b64) return { buf: Buffer.from(b64, 'base64'), type: 'image/jpeg' }; }
+    last = r.status; if (r.status !== 400) break;
+  }
+  const e = new Error('cf ' + last); e.status = last; throw e;
+}
+
+async function viaPollinations(model, prompt, w, h, seed, sg) {
+  const key = process.env.POLLINATIONS_KEY;
+  const u = 'https://gen.pollinations.ai/image/' + encodeURIComponent(prompt) + '?' + new URLSearchParams({ model, width: w, height: h, seed, safe: 'nsfw', nologo: 'true' });
+  const r = await fetch(u, { signal: sg, headers: { Authorization: 'Bearer ' + key } });
+  const ct = r.headers.get('content-type') || '';
+  if (r.ok && /^image\//.test(ct)) return { buf: Buffer.from(await r.arrayBuffer()), type: ct.split(';')[0] };
+  const e = new Error('pl ' + r.status); e.status = r.status; throw e;
+}
+
+module.exports = async (req, res) => {
+  if (req.method !== 'POST') return res.status(405).json({ error: 'Metode tidak diizinkan' });
+  const ip = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || 'x';
+  const now = Date.now(), arr = (hits.get(ip) || []).filter(t => now - t < 60000);
+  if (arr.length >= 8) return res.status(429).json({ error: 'Terlalu banyak permintaan gambar, coba lagi sebentar' });
+  arr.push(now); hits.set(ip, arr);
+
+  const b = req.body || {};
+  const prompt = String(b.prompt || '').trim().slice(0, 1500);
+  const size = (+b.w) + 'x' + (+b.h);
+  const seed = Number.isInteger(+b.seed) ? Math.abs(+b.seed) % 2147483647 : Math.floor(Math.random() * 1e9);
+  if (!prompt) return res.status(400).json({ error: 'Prompt kosong' });
+  if (!SIZES.has(size)) return res.status(400).json({ error: 'Ukuran tidak didukung' });
+  const [w, h] = size.split('x').map(Number);
+
+  const plan = [];
+  if (process.env.CF_ACCOUNT_ID && process.env.CF_API_TOKEN) list('CF_IMG_MODELS', CF_MODELS).forEach(m => plan.push(['cf', m, viaCloudflare]));
+  if (process.env.POLLINATIONS_KEY) list('IMG_MODELS', PL_MODELS).forEach(m => plan.push(['pl', m, viaPollinations]));
+  if (!plan.length) return res.status(500).json({ error: 'Belum ada kunci gambar di Vercel. Isi CF_ACCOUNT_ID + CF_API_TOKEN (Cloudflare, gratis).' });
+
+  let msg = 'Layanan gambar tidak merespons', code = 502, authBad = new Set();
+  for (const [prov, model, fn] of plan) {
+    if (authBad.has(prov)) continue;
+    const ac = new AbortController(), tm = setTimeout(() => ac.abort(), 45000);
+    try {
+      const out = await fn(model, prompt, w, h, seed, ac.signal);
+      if (out.buf.length > MAX_BYTES) { msg = 'Gambar terlalu besar'; continue; }
+      res.setHeader('Content-Type', out.type); res.setHeader('X-Image-Model', model); res.setHeader('Cache-Control', 'no-store');
+      return res.status(200).send(out.buf);
+    } catch (e) {
+      const s = e.status;
+      if (e.name === 'AbortError') { msg = 'Pembuatan gambar terlalu lama, coba lagi'; code = 504; }
+      else if (s === 401) { authBad.add(prov); msg = (prov === 'cf' ? 'CF_API_TOKEN' : 'POLLINATIONS_KEY') + ' ditolak. Periksa kunci di Vercel'; code = 500; }
+      else if (s === 429) { msg = 'Batas permintaan per menit tercapai, coba lagi sebentar lagi'; code = 429; }
+      else if (s === 402 || s === 403) { msg = 'Jatah gratis habis atau model ini berbayar'; code = 402; } // coba model berikutnya
+      else { msg = 'Server gambar menolak (' + (s || 'error') + ')'; code = 502; }
+    } finally { clearTimeout(tm); }
+  }
+  res.status(code).json({ error: msg });
+};
