@@ -3,8 +3,8 @@
   "short_name": "Slate",
   "start_url": "index.html",
   "display": "standalone",
-  "background_color": "#0b1422",
-  "theme_color": "#0b1422",
+  "background_color": "#101923",
+  "theme_color": "#17232e",
   "icons": [
     {
       "src": "assets/icon-192.png?v=8",
