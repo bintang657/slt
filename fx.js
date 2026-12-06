@@ -5,7 +5,7 @@
   const g = window.gsap;
   const noop = () => {};
   const NOOP = { boot: noop, empty: noop, bubble: noop, dots: noop, list: noop, send: noop, pulse: noop };
-  if (!g || matchMedia('(prefers-reduced-motion: reduce)').matches) { window.FX = NOOP; return; }
+  if (!g) { document.documentElement.classList.add('nogsap'); window.FX = NOOP; return; }
 
   const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
   const R = (a, b) => a + Math.random() * (b - a);
@@ -24,16 +24,17 @@
     const orbs = $$('.orb');
     if (!orbs.length) return;
     // gerak berputar lambat seluruh lapisan = kesan cairan yang berputar
-    bg.to('.orbs', { rotation: 360, duration: 110, ease: 'none', repeat: -1, transformOrigin: '50% 50%' }, 0);
+    bg.to('.orbs', { rotation: 360, duration: 60, ease: 'none', repeat: -1, transformOrigin: '50% 50%' }, 0);
     orbs.forEach(o => {
       const drift = () => g.to(o, {
         x: () => R(-.28, .28) * innerWidth, y: () => R(-.28, .28) * innerHeight,
-        scale: R(.75, 1.3), duration: R(7, 13), ease: 'sine.inOut', onComplete: drift
+        scale: R(.7, 1.4), duration: R(5, 9), ease: 'sine.inOut', onComplete: drift
       });
+      // gumpalan berubah bentuk seperti cairan
+      const morph = () => g.to(o, { borderRadius: () => [R(30, 70), R(30, 70), R(30, 70), R(30, 70)].map(v => v + '%').join(' ') + ' / ' + [R(30, 70), R(30, 70), R(30, 70), R(30, 70)].map(v => v + '%').join(' '), duration: R(3, 6), ease: 'sine.inOut', onComplete: morph });
+      morph();
       bg.add(drift(), 0);
     });
-    $$('.ring').forEach((r, i) => bg.to(r, { rotation: i ? -360 : 360, duration: 38 + i * 22, ease: 'none', repeat: -1 }, 0));
-    bg.to('.ring', { scale: 1.12, duration: 5, ease: 'sine.inOut', yoyo: true, repeat: -1, stagger: 1.7 }, 0);
     // lensa cahaya yang mengikuti kursor / jari
     const lens = $('.lens');
     if (lens) {
@@ -99,8 +100,7 @@
     startBackground();
     const tl = g.timeline({ defaults: { overwrite: 'auto' } });
     tl.from('.orb', { scale: 0, opacity: 0, duration: 2.2, ease: 'expo.out', stagger: .18 }, 0)
-      .from('.ring', { scale: .3, opacity: 0, duration: 2.4, ease: 'expo.out', stagger: .25 }, .2)
-      .from('.grid', { opacity: 0, duration: 2 }, .3);
+      ;
     if (!mobile()) tl.from('#nav', { x: -70, scale: .86, opacity: 0, transformOrigin: '0% 50%', duration: 1.3, ease: 'elastic.out(1,.6)', clearProps: 'transform,opacity' }, .35);
     tl.from('header', { y: -40, opacity: 0, duration: .8, ease: 'power3.out', clearProps: 'transform,opacity' }, .5)
       .from('.bar', { y: 110, scale: .88, opacity: 0, transformOrigin: '50% 100%', duration: 1.4, ease: 'elastic.out(1,.55)', clearProps: 'transform,opacity' }, .6)
