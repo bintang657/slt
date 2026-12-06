@@ -16,6 +16,7 @@ Teks dari file pengguna sudah diekstrak dan ditaruh di blok [LAMPIRAN: nama] ...
 const fsz = n => !n ? '' : n < 1024 ? n + ' B' : n < 1048576 ? Math.round(n / 1024) + ' KB' : (n / 1048576).toFixed(1) + ' MB';
 const fit = (t, cap) => t.length <= cap ? t : t.slice(0, Math.floor(cap * .7)) + '\n\n[… ' + (t.length - cap) + ' karakter di tengah dipotong …]\n\n' + t.slice(-Math.floor(cap * .3));
 const okImg = u => typeof u === 'string' && /^data:image\/(jpeg|png|webp);base64,/.test(u) && u.length < 2500000;
+let vmodel; // model gambar yang terakhir berhasil (per instance server)
 const clean = s => String(s || '').replace(/[\r\n\[\]]+/g, ' ').trim().slice(0, 120); // nama file aman untuk dimasukkan ke prompt
 
 module.exports = async (req, res) => {
@@ -68,22 +69,44 @@ module.exports = async (req, res) => {
   const prevUsers = raw.filter(m => m.role === 'user').slice(0, -1).slice(-3).map(m => m.content.slice(0, 1500));
   const skill = pick(b.mode, lastRaw && (lastRaw.content + ' ' + names), prevUsers);
   const system = `${BASE}\nHari ini ${today}.\n\n${skill.text}${STYLES[b.style] ? '\n\nGaya jawab: ' + STYLES[b.style] : ''}${hasFiles || images.length ? '\n\n' + FILE_RULES : ''}`;
-  const model = images.length ? (process.env.GROQ_VISION_MODEL || 'meta-llama/llama-4-scout-17b-16e-instruct') : (process.env.GROQ_MODEL || 'openai/gpt-oss-20b');
+  const textModel = process.env.GROQ_MODEL || 'openai/gpt-oss-20b';
+  // Daftar model gambar: env > bawaan > hasil pencarian di akun Groq (hanya dicari bila yang pertama ditolak).
+  const visionFound = async () => {
+    const out = [];
+    try {
+      const mr = await fetch('https://api.groq.com/openai/v1/models', { headers: { Authorization: 'Bearer ' + key } });
+      ((await mr.json()).data || []).forEach(x => { if (x && x.active !== false && typeof x.id === 'string' && /scout|maverick|vision|(^|[-\/])vl([-\/]|$)|qwen3\.\d/i.test(x.id) && !/guard|whisper|tts|prompt/i.test(x.id)) out.push(x.id); });
+    } catch (e) {}
+    return out;
+  };
 
   try {
-    const call = extra => fetch('https://api.groq.com/openai/v1/chat/completions', {
+    const call = (extra, model) => fetch('https://api.groq.com/openai/v1/chat/completions', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key },
       body: JSON.stringify(Object.assign({ model, max_tokens: skill.max || (skill.effort === 'high' ? 6000 : 4000), stream: true, temperature: skill.temp, messages: [{ role: 'system', content: system }, ...msgs] }, extra))
     });
     // reasoning_effort: berpikir lebih dalam untuk kode/matematika (tidak dipakai model gambar).
     // Jika model teks tidak mendukung, ulangi tanpa parameter itu.
-    let r = await call(images.length ? {} : { reasoning_effort: skill.effort });
-    if (r.status === 400 && !images.length) r = await call({});
+    let r;
+    if (images.length) {
+      let cands = [vmodel || process.env.GROQ_VISION_MODEL || 'meta-llama/llama-4-scout-17b-16e-instruct'], more = false;
+      for (let k = 0; k < cands.length; k++) {
+        r = await call({}, cands[k]);
+        if (r.ok) { vmodel = cands[k]; break; }
+        if (r.status !== 404 && r.status !== 400) break;
+        if (cands[k] === vmodel) vmodel = undefined;
+        if (k === cands.length - 1 && !more) { more = true; const f = await visionFound(); cands = cands.concat(['meta-llama/llama-4-maverick-17b-128e-instruct'], f).filter((m, i, a) => a.indexOf(m) === i && !cands.slice(0, k + 1).includes(m) || i < k + 1); }
+      }
+    } else {
+      r = await call({ reasoning_effort: skill.effort }, textModel);
+      if (r.status === 400) r = await call({}, textModel);
+    }
     if (!r.ok) {
       let d = ''; try { d = ((await r.json()).error || {}).message || ''; } catch (e) {}
       const em = r.status === 413 ? 'Lampiran terlalu besar untuk model. Coba file yang lebih kecil atau kirim bagian tertentu saja.'
         : r.status === 429 ? 'Kuota model sedang penuh (atau lampiran melewati batas token per menit). Tunggu sebentar atau kirim file yang lebih kecil.'
+        : images.length && (r.status === 404 || r.status === 400) ? 'Tidak ada model gambar yang bisa dipakai di akun Groq kamu. Isi GROQ_VISION_MODEL di Vercel dengan model gambar yang aktif lalu redeploy.' + (d ? ' (' + d.slice(0, 100) + ')' : '')
         : 'Layanan AI menolak permintaan (' + r.status + ')' + (d ? ': ' + d.slice(0, 140) : '');
       return res.status(502).json({ error: em });
     }
