@@ -79,23 +79,24 @@ module.exports = async (req, res) => {
   if (!SIZES.has(size)) return res.status(400).json({ error: 'Ukuran tidak didukung' });
   const [w, h] = size.split('x').map(Number);
 
-  const plan = [];
-  if (process.env.CF_ACCOUNT_ID && process.env.CF_API_TOKEN) list('CF_IMG_MODELS', CF_MODELS).forEach(m => plan.push(['cf', m, viaCloudflare]));
-  if (process.env.POLLINATIONS_KEY) list('IMG_MODELS', PL_MODELS).forEach(m => plan.push(['pl', m, viaPollinations]));
+  // Urutan: NVIDIA (utama bila NVIDIA_API_KEY ada, cukup 1 kunci ini saja) -> Cloudflare -> Pollinations (cadangan, opsional).
+  const plan = [], NV_CAP = Number(process.env.NV_TIMEOUT_MS) || 25000; // batas waktu per model NVIDIA agar model berikutnya sempat dicoba
   if (process.env.NVIDIA_API_KEY) {
     const nv = String(process.env.NV_IMG_MODELS || '').split(',').map(s => s.trim()).filter(Boolean);
-    (nv.length ? nv : NV_MODELS).forEach(m => plan.push(['nv', m, viaNvidia]));
+    (nv.length ? nv : NV_MODELS).forEach(m => plan.push(['nv', m, viaNvidia, NV_CAP]));
   }
-  if (!plan.length) return res.status(500).json({ error: 'Belum ada kunci gambar di Vercel. Isi CF_ACCOUNT_ID + CF_API_TOKEN (Cloudflare, gratis).' });
+  if (process.env.CF_ACCOUNT_ID && process.env.CF_API_TOKEN) list('CF_IMG_MODELS', CF_MODELS).forEach(m => plan.push(['cf', m, viaCloudflare, 45000]));
+  if (process.env.POLLINATIONS_KEY) list('IMG_MODELS', PL_MODELS).forEach(m => plan.push(['pl', m, viaPollinations, 45000]));
+  if (!plan.length) return res.status(500).json({ error: 'Belum ada kunci gambar di Vercel. Isi NVIDIA_API_KEY (build.nvidia.com, gratis).' });
 
   let msg = 'Layanan gambar tidak merespons', code = 502, authBad = new Set();
   const tried = []; // catatan tiap percobaan, supaya kegagalan model awal tidak tertutup oleh model terakhir
   const t0 = Date.now(), LIMIT = Number(process.env.IMG_DEADLINE_MS) || 55000; // harus di bawah maxDuration (60 dtk) di vercel.json
-  for (const [prov, model, fn] of plan) {
+  for (const [prov, model, fn, cap] of plan) {
     if (authBad.has(prov)) continue;
     const left = LIMIT - (Date.now() - t0);
     if (left < 8000) break; // sisa waktu terlalu sedikit untuk model berikutnya; balas rapi sebelum fungsi dimatikan Vercel
-    const ac = new AbortController(), tm = setTimeout(() => ac.abort(), Math.min(45000, left));
+    const ac = new AbortController(), tm = setTimeout(() => ac.abort(), Math.min(cap, left));
     try {
       const out = await fn(model, prompt, w, h, seed, ac.signal);
       if (out.buf.length > MAX_BYTES) { msg = 'Gambar terlalu besar'; tried.push(model + ':terlalu-besar'); continue; }
