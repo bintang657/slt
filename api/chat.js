@@ -21,14 +21,15 @@ module.exports = async (req, res) => {
 
   const today = new Date().toLocaleDateString('id-ID', { dateStyle: 'full', timeZone: 'Asia/Jakarta' });
   const lastUser = [...msgs].reverse().find(m => m.role === 'user');
-  const skill = pick(b.mode, lastUser && lastUser.content);
+  const prevUsers = msgs.filter(m => m.role === 'user').slice(0, -1).slice(-3).map(m => m.content.slice(0, 1500));
+  const skill = pick(b.mode, lastUser && lastUser.content, prevUsers);
   const system = `${BASE}\nHari ini ${today}.\n\n${skill.text}${STYLES[b.style] ? '\n\nGaya jawab: ' + STYLES[b.style] : ''}`;
 
   try {
     const call = extra => fetch('https://api.groq.com/openai/v1/chat/completions', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key },
-      body: JSON.stringify(Object.assign({ model: process.env.GROQ_MODEL || 'openai/gpt-oss-20b', max_tokens: skill.effort === 'high' ? 6000 : 4000, stream: true, temperature: skill.temp, messages: [{ role: 'system', content: system }, ...msgs] }, extra))
+      body: JSON.stringify(Object.assign({ model: process.env.GROQ_MODEL || 'openai/gpt-oss-20b', max_tokens: skill.max || (skill.effort === 'high' ? 6000 : 4000), stream: true, temperature: skill.temp, messages: [{ role: 'system', content: system }, ...msgs] }, extra))
     });
     // reasoning_effort: berpikir lebih dalam untuk kode/matematika. Jika model tidak mendukung, ulangi tanpa parameter itu.
     let r = await call({ reasoning_effort: skill.effort });
