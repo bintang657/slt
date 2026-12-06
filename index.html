@@ -33,7 +33,6 @@ button{color:inherit}
 #nav,.cbox,.pbox,#toast,.m,#mm{background:var(--surf);box-shadow:var(--rim),var(--drop)}
 /* ringan: blur/pembiasan hanya di panel besar; pesan & tombol kecil tanpa backdrop-filter */
 #nav,.cbox,.pbox,#toast{-webkit-backdrop-filter:var(--lqf,) var(--lqb);backdrop-filter:var(--lqf,) var(--lqb)}
-#mm{background:linear-gradient(145deg,rgba(255,255,255,.14),rgba(255,255,255,.05)),rgba(26,28,66,.94)}
 /* kilau: cahaya mengikuti pointer (--px/--py/--hv) + sapuan berkala (--sh), semua digerakkan GSAP */
 #nav::after,.cbox::after,.pbox::after,.m::after,#exs .chip::after,#hbtn::after,#clr::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:linear-gradient(158deg,rgba(255,255,255,.17),rgba(255,255,255,0) 36%),radial-gradient(190px circle at var(--px,50%) var(--py,0%),rgba(255,255,255,calc(var(--hv,0)*.34)),rgba(255,255,255,0) 70%),linear-gradient(105deg,rgba(255,255,255,0) calc(var(--sh,-40%) - 15%),rgba(255,255,255,.36) var(--sh,-40%),rgba(255,255,255,0) calc(var(--sh,-40%) + 15%))}
 /* tepi spekular statis */
