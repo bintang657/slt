@@ -110,7 +110,7 @@ module.exports = async (req, res) => {
     if (!r.ok) {
       let d = ''; try { d = ((await r.json()).error || {}).message || ''; } catch (e) {}
       const em = r.status === 413 ? 'Lampiran terlalu besar untuk model. Coba file yang lebih kecil atau kirim bagian tertentu saja.'
-        : r.status === 429 ? 'Kuota model sedang penuh (atau lampiran melewati batas token per menit). Tunggu sebentar atau kirim file yang lebih kecil.'
+        : r.status === 429 ? 'Server Slate sedang sibuk'
         : images.length && (r.status === 404 || (r.status === 400 && /model/i.test(d))) ? 'Tidak ada model gambar yang bisa dipakai di akun Groq kamu. Isi GROQ_VISION_MODEL di Vercel dengan model gambar yang aktif lalu redeploy.' + (d ? ' (' + d.slice(0, 100) + ')' : '')
         : 'Layanan AI menolak permintaan (' + r.status + ')' + (d ? ': ' + d.slice(0, 140) : '');
       return res.status(502).json({ error: em });

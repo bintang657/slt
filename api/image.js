@@ -4,6 +4,7 @@
 const hits = new Map();
 const SIZES = new Set(['1024x1024', '1344x768', '768x1344', '1152x864', '864x1152']);
 const MAX_BYTES = 4300000; // batas respons Vercel 4,5 MB
+const BUSY_MSG = 'Server Slate sedang sibuk'; // pesan seragam bila jatah/token/batas penyedia habis
 
 // Urutan = prioritas. Phoenix dikenal paling setia pada prompt (dan teks dalam gambar); bila tidak tersedia di akun, lanjut ke berikutnya.
 // CATATAN: SDXL base & SDXL lightning sudah DIHENTIKAN Cloudflare (balasan 410), jadi dihapus dari daftar.
@@ -67,8 +68,8 @@ module.exports = async (req, res) => {
       tried.push(model + ':' + (e.name === 'AbortError' ? 'timeout' : (s || 'error')));
       if (e.name === 'AbortError') { msg = 'Pembuatan gambar terlalu lama, coba lagi'; code = 504; }
       else if (s === 401) { authBad.add(prov); msg = 'CF_API_TOKEN ditolak. Periksa kunci di Vercel'; code = 500; }
-      else if (s === 429) { msg = 'Jatah/batas Cloudflare tercapai (harian atau per menit), coba lagi nanti'; code = 429; }
-      else if (s === 402 || s === 403) { msg = 'Jatah gratis habis atau model ini berbayar'; code = 402; } // coba model berikutnya
+      else if (s === 429) { msg = BUSY_MSG; code = 429; }
+      else if (s === 402 || s === 403) { msg = BUSY_MSG; code = 402; } // coba model berikutnya
       else if (s === 404 || s === 410) { msg = 'Model gambar sudah dihentikan Cloudflare (' + s + '). Perbarui daftar model (env CF_IMG_MODELS)'; code = 502; } // model hilang: lanjut ke model berikutnya
       else { msg = 'Server gambar menolak (' + (s || 'error') + ')'; code = 502; }
     } finally { clearTimeout(tm); }
