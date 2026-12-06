@@ -11,6 +11,9 @@ const MAX_BYTES = 4300000; // batas respons Vercel 4,5 MB
 // Bila perlu mengganti model tanpa deploy ulang kode, isi env CF_IMG_MODELS (pisahkan dengan koma) di Vercel.
 const CF_MODELS = ['@cf/leonardo/phoenix-1.0', '@cf/leonardo/lucid-origin'];
 const PL_MODELS = ['qwen/qwen-image', 'tongyi-mai/z-image-turbo'];
+// Penyedia 3 (cadangan, gratis, limit per menit): NVIDIA build.nvidia.com -> env NVIDIA_API_KEY. FLUX dibolehkan HANYA di sini.
+// FLUX.1-dev di API hosted NVIDIA hanya mendukung 1024x1024 (persegi); FLUX.1-schnell lebih fleksibel ukurannya.
+const NV_MODELS = ['black-forest-labs/flux.1-dev', 'black-forest-labs/flux.1-schnell'];
 const noFlux = l => l.filter(m => !/flux/i.test(m));
 const list = (env, def) => { const l = String(process.env[env] || '').split(',').map(s => s.trim()).filter(Boolean); return noFlux(l.length ? l : def); };
 
@@ -40,6 +43,26 @@ async function viaPollinations(model, prompt, w, h, seed, sg) {
   const e = new Error('pl ' + r.status); e.status = r.status; throw e;
 }
 
+// NVIDIA: balasan JSON {artifacts:[{base64, finishReason, seed}]}.
+async function viaNvidia(model, prompt, w, h, seed, sg) {
+  const url = 'https://ai.api.nvidia.com/v1/genai/' + model;
+  const dev = /flux\.1-dev/.test(model);
+  const bodies = dev
+    ? [{ prompt, width: 1024, height: 1024, seed, steps: 30 }]
+    : [{ prompt, width: w, height: h, seed, steps: 4 }, { prompt, width: 1024, height: 1024, seed, steps: 4 }]; // bila ukuran ditolak (400/422), ulang persegi
+  let last;
+  for (const body of bodies) {
+    const r = await fetch(url, { method: 'POST', signal: sg, headers: { Authorization: 'Bearer ' + process.env.NVIDIA_API_KEY, Accept: 'application/json', 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    if (r.ok) {
+      const j = await r.json().catch(() => null), a = j && j.artifacts && j.artifacts[0];
+      if (a && a.base64 && a.finishReason !== 'CONTENT_FILTERED') { const buf = Buffer.from(a.base64, 'base64'); return { buf, type: buf[0] === 0x89 ? 'image/png' : 'image/jpeg' }; }
+      last = a && a.finishReason === 'CONTENT_FILTERED' ? 'disaring' : r.status; break;
+    }
+    last = r.status; if (r.status !== 400 && r.status !== 422) break;
+  }
+  const e = new Error('nv ' + last); e.status = last; throw e;
+}
+
 module.exports = async (req, res) => {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Metode tidak diizinkan' });
   const ip = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || 'x';
@@ -59,6 +82,10 @@ module.exports = async (req, res) => {
   const plan = [];
   if (process.env.CF_ACCOUNT_ID && process.env.CF_API_TOKEN) list('CF_IMG_MODELS', CF_MODELS).forEach(m => plan.push(['cf', m, viaCloudflare]));
   if (process.env.POLLINATIONS_KEY) list('IMG_MODELS', PL_MODELS).forEach(m => plan.push(['pl', m, viaPollinations]));
+  if (process.env.NVIDIA_API_KEY) {
+    const nv = String(process.env.NV_IMG_MODELS || '').split(',').map(s => s.trim()).filter(Boolean);
+    (nv.length ? nv : NV_MODELS).forEach(m => plan.push(['nv', m, viaNvidia]));
+  }
   if (!plan.length) return res.status(500).json({ error: 'Belum ada kunci gambar di Vercel. Isi CF_ACCOUNT_ID + CF_API_TOKEN (Cloudflare, gratis).' });
 
   let msg = 'Layanan gambar tidak merespons', code = 502, authBad = new Set();
@@ -78,8 +105,8 @@ module.exports = async (req, res) => {
       const s = e.status;
       tried.push(model + ':' + (e.name === 'AbortError' ? 'timeout' : (s || 'error')));
       if (e.name === 'AbortError') { msg = 'Pembuatan gambar terlalu lama, coba lagi'; code = 504; }
-      else if (s === 401) { authBad.add(prov); msg = (prov === 'cf' ? 'CF_API_TOKEN' : 'POLLINATIONS_KEY') + ' ditolak. Periksa kunci di Vercel'; code = 500; }
-      else if (s === 429) { msg = 'Batas permintaan per menit tercapai, coba lagi sebentar lagi'; code = 429; }
+      else if (s === 401) { authBad.add(prov); msg = (prov === 'cf' ? 'CF_API_TOKEN' : prov === 'nv' ? 'NVIDIA_API_KEY' : 'POLLINATIONS_KEY') + ' ditolak. Periksa kunci di Vercel'; code = 500; }
+      else if (s === 429) { msg = 'Batas permintaan penyedia gambar tercapai (jatah harian atau per menit), coba lagi nanti'; code = 429; }
       else if (s === 402 || s === 403) { msg = 'Jatah gratis habis atau model ini berbayar'; code = 402; } // coba model berikutnya
       else if (s === 404 || s === 410) { msg = 'Model gambar sudah dihentikan penyedia (' + s + '). Perbarui daftar model (env CF_IMG_MODELS)'; code = 502; } // model hilang: lanjut ke model berikutnya
       else { msg = 'Server gambar menolak (' + (s || 'error') + ')'; code = 502; }
