@@ -2,11 +2,26 @@
   "headers": [
     {
       "source": "/(index.html|app.js|fx.js|files.js|manifest.json)",
-      "headers": [{ "key": "Cache-Control", "value": "no-cache, must-revalidate" }]
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache, must-revalidate"
+        }
+      ]
     },
     {
       "source": "/",
-      "headers": [{ "key": "Cache-Control", "value": "no-cache, must-revalidate" }]
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache, must-revalidate"
+        }
+      ]
     }
-  ]
+  ],
+  "functions": {
+    "api/image.js": {
+      "maxDuration": 60
+    }
+  }
 }

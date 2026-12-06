@@ -133,31 +133,39 @@
     const um = { r: 'user', c: text }; if (files.length) um.f = files; cur.m.push(um); save(); bubble('user', ATT.fl(files) + esc(text)); q.value = ''; q.style.height = ''; FX.send(); list(); (!files.length && (mode === 'gambar' || (mode === 'chat' && wantsImage(text))) ? genImage(text) : ask());
   }
 
-  // ===== Pembuat gambar: prompt dimatangkan server (Groq), gambarnya dibuat model FLUX lewat Pollinations =====
-  const IMG = 'https://image.pollinations.ai/prompt/';
+  // ===== Pembuat gambar: prompt disusun setia oleh server (Groq), gambar dibuat server lewat /api/image (tanpa FLUX) =====
+  const OLD_IMG = 'https://image.pollinations.ai/prompt/'; // riwayat lama (sebelum perbaikan)
   const RATIOS = { '1:1': [1024, 1024], '16:9': [1344, 768], '9:16': [768, 1344], '4:3': [1152, 864], '3:4': [864, 1152] };
-  const RETRY = window.__retryMs || 8000;
   const wantsImage = t => {
     if (t.length > 400 || /\b(prompt|kode|code|html|css|svg|javascript|deskripsi|jelaskan|analisis|artikel|cerita|puisi|tabel|rumus|cara|bagaimana|apa itu)\b/i.test(t)) return false;
     return /\b(gambarkan|lukiskan|ilustrasikan|generate (an? )?image|draw)\b/i.test(t) ||
       (/\b(buat(kan|in)?|bikin(kan|in)?|generate|hasilkan|create|make)\b/i.test(t) && /\b(gambar|foto|ilustrasi|logo|poster|wallpaper|lukisan|ikon|icon|sketsa|kartun|maskot|image|picture|photo)\b/i.test(t));
   };
   const guessRatio = t => /\b(hp|ponsel|story|vertikal|9:16)\b/i.test(t) ? '9:16' : /\b(banner|youtube|sampul|lanskap|landscape|16:9|laptop|desktop)\b/i.test(t) ? '16:9' : /\b(poster|potret|portrait|3:4)\b/i.test(t) ? '3:4' : '1:1';
-  const safeG = g => g && typeof g.url === 'string' && g.url.indexOf(IMG) === 0 && typeof g.prompt === 'string' ? g : null;
-  function loadImg(url, sg) { // tunggu gambar selesai dibuat; ulangi bila server membatasi/sibuk
-    return new Promise((ok, no) => {
-      let n = 0, tm, im;
-      const clr = () => { clearTimeout(tm); if (im) { im.onload = im.onerror = null; im.src = ''; } };
-      const fail = e => { clr(); no(e); };
-      sg.addEventListener('abort', () => fail(Object.assign(new Error('abort'), { name: 'AbortError' })));
-      const retry = () => { clr(); if (++n > 3) return fail(new Error('Server gambar sedang sibuk atau membatasi permintaan. Coba lagi beberapa detik lagi.')); tm = setTimeout(go, n * RETRY); };
-      const go = () => { im = new Image(); const u = url + (n ? '&try=' + n : ''); tm = setTimeout(retry, 75000); im.onload = () => { clearTimeout(tm); ok(u); }; im.onerror = retry; im.src = u; };
-      go();
-    });
+  const safeG = g => g && typeof g.prompt === 'string' && ((typeof g.id === 'string' && /^[a-z0-9]{6,40}$/.test(g.id)) || (typeof g.url === 'string' && g.url.indexOf(OLD_IMG) === 0)) ? g : null;
+  // Gambar disimpan di IndexedDB (localStorage terlalu kecil); riwayat hanya menyimpan id + prompt.
+  const GDB = () => new Promise((ok, no) => { try { const r = indexedDB.open('slate-img', 1); r.onupgradeneeded = () => r.result.createObjectStore('i'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); } catch (e) { no(e); } });
+  const gPut = async (id, blob) => { try { const d = await GDB(); await new Promise(ok => { const t = d.transaction('i', 'readwrite'); t.objectStore('i').put(blob, id); t.oncomplete = t.onerror = t.onabort = ok; }); } catch (e) {} };
+  const gGet = async id => { try { const d = await GDB(); return await new Promise(ok => { const q = d.transaction('i').objectStore('i').get(id); q.onsuccess = () => ok(q.result || null); q.onerror = () => ok(null); }); } catch (e) { return null; } };
+  async function fetchImg(p, wh, seed, sg) { // minta server membuat gambar; ulangi sekali bila sibuk
+    let msg = 'Gagal membuat gambar';
+    for (let n = 0; n < 2; n++) {
+      let r; try { r = await fetch('/api/image', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: sg, body: JSON.stringify({ prompt: p, w: wh[0], h: wh[1], seed }) }); }
+      catch (e) { if (e.name === 'AbortError') throw e; msg = 'Tidak bisa terhubung ke server'; continue; }
+      if (r.ok && /^image\//.test(r.headers.get('content-type') || '')) return { blob: await r.blob(), model: r.headers.get('x-image-model') || '' };
+      let j = null; try { j = await r.json(); } catch (e) {}
+      msg = (j && j.error) || 'Server gambar error (' + r.status + ')';
+      if (r.status !== 502 && r.status !== 504 && r.status !== 429) break;
+      await new Promise(ok => setTimeout(ok, 4000));
+    }
+    throw new Error(msg);
   }
   function gShow(el, g, last) {
     el.classList.add('gm'); el.__g = g;
-    el.innerHTML = '<img class="gimg" src="' + esc(g.url) + '" alt="Gambar buatan Slate" width="' + (+g.w || 1024) + '" height="' + (+g.h || 1024) + '"><div class="gcap">' + esc(g.prompt) + '</div>';
+    el.innerHTML = '<img class="gimg" alt="Gambar buatan Slate" width="' + (+g.w || 1024) + '" height="' + (+g.h || 1024) + '"><div class="gcap">' + esc(g.prompt) + '</div>';
+    const im = el.querySelector('.gimg');
+    if (g.url) im.src = g.url; // riwayat lama
+    else gGet(g.id).then(bl => { if (bl) { el.__u = URL.createObjectURL(bl); im.src = el.__u; } else { im.remove(); el.querySelector('.gcap').insertAdjacentHTML('beforebegin', '<div class="gcap">Gambar tidak tersimpan di perangkat ini. Tekan Ulangi untuk membuat lagi.</div>'); } });
     actions(el, g.prompt, last);
     const a = el.querySelector('.acts');
     ['spk', 'Lanjutkan', 'Lebih singkat', 'Beri contoh'].forEach(k => { const b = a.querySelector('[data-a="' + k + '"]'); if (b) b.remove(); });
@@ -165,8 +173,10 @@
   }
   async function dl(g) {
     if (!g) return;
-    try { const b = await (await fetch(g.url)).blob(), a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'slate-' + g.seed + '.jpg'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); toast('Gambar diunduh'); }
-    catch (e) { window.open(g.url, '_blank'); toast('Tekan lama gambar untuk menyimpan'); }
+    try {
+      const b = g.url ? await (await fetch(g.url)).blob() : await gGet(g.id); if (!b) throw new Error('kosong');
+      const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'slate-' + (g.seed || Date.now()) + '.jpg'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); toast('Gambar diunduh');
+    } catch (e) { toast('Tekan lama gambar untuk menyimpan'); }
   }
   async function genImage(text, redo) {
     const el = bubble('a', '<div class="gph" style="--ar:1"></div><div class="think">Slate sedang melukis\u2026</div>'); el.classList.add('gm');
@@ -185,10 +195,11 @@
       if (/^REFUSE\b/i.test(p)) throw new Error('Permintaan ini tidak bisa dibuat menjadi gambar. Coba deskripsi lain.');
       if (!RATIOS[ratio]) ratio = guessRatio(text || p);
       const wh = RATIOS[ratio], seed = Math.floor(Math.random() * 1e9);
-      const u0 = IMG + encodeURIComponent(p) + '?' + new URLSearchParams({ model: 'flux', width: wh[0], height: wh[1], seed, nologo: 'true', private: 'true', safe: 'true', referrer: 'slate' }).toString();
       el.querySelector('.gph').style.setProperty('--ar', wh[0] + '/' + wh[1]);
-      const url = await loadImg(u0, sg);
-      g = { url, prompt: p, ratio, w: wh[0], h: wh[1], seed };
+      const { blob } = await fetchImg(p, wh, seed, sg);
+      const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+      await gPut(id, blob);
+      g = { id, prompt: p, ratio, w: wh[0], h: wh[1], seed };
     } catch (e) { if (e.name === 'AbortError') el.remove(); else err = e.message || 'Gagal membuat gambar'; }
     busy = false; document.body.classList.remove('busy');
     if (g && cur) { cur.m.push({ r: 'a', c: '(Slate membuat gambar dari prompt: ' + g.prompt + ')', g }); save(); gShow(el, g, true); msgs.scrollTop = msgs.scrollHeight; }
