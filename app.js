@@ -1,5 +1,6 @@
 (function () {
   const FX = window.FX || new Proxy({}, { get: () => () => {} }); // fx.js opsional
+  const ATT = window.ATT || { fl: () => '', state: () => ({ loading: 0, ok: 0, bad: 0 }), take: () => [], restore() {}, clear() {}, forget() {}, imgCount: () => 0, pack: async ms => ms.map(x => ({ role: x.r === 'user' ? 'user' : 'assistant', content: x.c })) }; // files.js opsional
   const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
   const q = $('#q'), msgs = $('#msgs'), view = $('#view');
   const KEY = 'slate:v2';
@@ -8,6 +9,7 @@
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(chats.slice(0, 50))); } catch (e) {} };
   const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   const toast = t => { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), 1800); };
+  ATT.toast = toast;
   const copy = t => (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast('Tersalin'), () => toast('Gagal menyalin'));
   const inl = s => s.replace(/(^|[^`])`([^`\n]+)`/g, '$1<code>$2</code>').replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>').replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
   const isRow = l => /^\s*\|.+\|\s*$/.test(l);
@@ -64,7 +66,7 @@
       FX.empty();
     } else {
       $('#exs').innerHTML = '';
-      m.forEach((x, i) => { const el = bubble(x.r, x.r === 'user' ? esc(x.c) : md(x.c)); if (x.r !== 'user') actions(el, x.c, i === m.length - 1); });
+      m.forEach((x, i) => { const el = bubble(x.r, x.r === 'user' ? ATT.fl(x.f) + esc(x.c) : md(x.c)); if (x.r !== 'user') actions(el, x.c, i === m.length - 1); });
     }
     list();
   }
@@ -77,13 +79,13 @@
       const d = document.createElement('div'); d.className = 'hit' + (cur && cur.id === c.id ? ' on' : ''); d.dataset.id = c.id; d.style.setProperty('--i', Math.min(items.indexOf(c), 12));
       d.innerHTML = '<span class="e">' + SV.chat + '</span><div><b></b></div><span class="ha"><button aria-label="Hapus">' + SV.x + '</button></span>';
       d.querySelector('b').textContent = c.t;
-      d.onclick = e => { if (e.target.closest('.ha')) { chats = chats.filter(z => z.id !== c.id); save(); if (cur && cur.id === c.id) cur = null; render(); return; } if (busy) return; cur = c; render(); nav(false); };
+      d.onclick = e => { if (e.target.closest('.ha')) { chats = chats.filter(z => z.id !== c.id); c.m.forEach(x => (x.f || []).forEach(f => ATT.forget(f.id))); save(); if (cur && cur.id === c.id) cur = null; render(); return; } if (busy) return; cur = c; render(); nav(false); };
       hl.appendChild(d);
     });
     FX.list(hl);
   }
   function nav(open) { if (innerWidth <= 760) document.body.classList.toggle('nav-open', open); else document.body.classList.toggle('nosb', !open); }
-  function newChat() { if (ac) ac.abort(); cur = null; q.value = ''; render(); nav(false); }
+  function newChat() { if (ac) ac.abort(); ATT.clear(); cur = null; q.value = ''; render(); nav(false); }
 
   async function ask() {
     const el = bubble('a', '<div class="think">Slate sedang berpikir\u2026</div><div class="dots"><span></span><span></span><span></span></div>');
@@ -94,7 +96,7 @@
     const flush = () => { clearTimeout(tm); paint(); };
     try {
       const r = await fetch('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ac.signal,
-        body: JSON.stringify({ mode, style, messages: cur.m.map(x => ({ role: x.r === 'user' ? 'user' : 'assistant', content: x.c })) }) });
+        body: JSON.stringify({ mode, style, messages: await ATT.pack(cur.m) }) });
       if (!r.ok) { let e = ''; try { e = (await r.json()).error; } catch (_) {} throw new Error(e || 'Kode ' + r.status); }
       const rd = r.body.getReader(), dc = new TextDecoder(); let buf = '';
       for (;;) {
@@ -117,12 +119,15 @@
     LQ.scan(msgs);
   }
   function send(text) {
-    text = (text || '').trim(); if (!text || busy) return;
-    if (!cur) { cur = { id: Date.now(), t: text.slice(0, 40), m: [] }; chats.unshift(cur); }
+    text = (text || '').trim(); if (busy) return;
+    const st = ATT.state(); if (st.loading) return toast('Tunggu, file masih dibaca\u2026');
+    if (!text && !st.ok) { if (st.bad) toast('File gagal dibaca'); return; }
+    const files = ATT.take(); if (ATT.imgCount(files) > 4) toast('Hanya 4 gambar pertama yang dibaca');
+    if (!cur) { cur = { id: Date.now(), t: (text || (files[0] && files[0].name) || 'Lampiran').slice(0, 40), m: [] }; chats.unshift(cur); }
     if (!cur.m.length) view.classList.remove('fresh');
     msgs.querySelector('.empty')?.remove(); $('#exs').innerHTML = ''; $('#ttl').textContent = cur.t;
     $$('.acts [data-last]').forEach(b => b.remove());
-    cur.m.push({ r: 'user', c: text }); save(); bubble('user', esc(text)); q.value = ''; q.style.height = ''; FX.send(); list(); ask();
+    const um = { r: 'user', c: text }; if (files.length) um.f = files; cur.m.push(um); save(); bubble('user', ATT.fl(files) + esc(text)); q.value = ''; q.style.height = ''; FX.send(); list(); ask();
   }
   function regen() { if (busy || !cur) return; if (cur.m.at(-1).r !== 'user') cur.m.pop(); msgs.lastElementChild?.remove(); save(); ask(); }
 
@@ -130,11 +135,11 @@
     if (busy || !cur) return;
     while (cur.m.length && cur.m.at(-1).r !== 'user') cur.m.pop();
     const u = cur.m.pop(); if (!u) return;
-    save(); render(); q.value = u.c; q.focus(); q.oninput();
+    save(); render(); ATT.restore(u.f); q.value = u.c; q.focus(); q.oninput();
   }
   function share() {
     if (!cur) return;
-    const text = cur.t + '\n\n' + cur.m.map(x => (x.r === 'user' ? 'Saya: ' : 'Slate: ') + x.c).join('\n\n');
+    const text = cur.t + '\n\n' + cur.m.map(x => (x.r === 'user' ? 'Saya: ' : 'Slate: ') + (x.f && x.f.length ? '[' + x.f.map(f => f.name).join(', ') + '] ' : '') + x.c).join('\n\n');
     if (navigator.share) navigator.share({ title: cur.t, text }).catch(() => {}); else copy(text).then(() => toast('Percakapan tersalin'));
   }
   q.oninput = () => { q.style.height = 'auto'; q.style.height = Math.min(q.scrollHeight, 220) + 'px'; };
