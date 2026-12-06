@@ -96,7 +96,7 @@ module.exports = async (req, res) => {
     if (authBad.has(prov)) continue;
     const left = LIMIT - (Date.now() - t0);
     if (left < 8000) break; // sisa waktu terlalu sedikit untuk model berikutnya; balas rapi sebelum fungsi dimatikan Vercel
-    const ac = new AbortController(), tm = setTimeout(() => ac.abort(), Math.min(cap, left));
+    const ta = Date.now(), ac = new AbortController(), tm = setTimeout(() => ac.abort(), Math.min(cap, left));
     try {
       const out = await fn(model, prompt, w, h, seed, ac.signal);
       if (out.buf.length > MAX_BYTES) { msg = 'Gambar terlalu besar'; tried.push(model + ':terlalu-besar'); continue; }
@@ -104,7 +104,7 @@ module.exports = async (req, res) => {
       return res.status(200).send(out.buf);
     } catch (e) {
       const s = e.status;
-      tried.push(model + ':' + (e.name === 'AbortError' ? 'timeout' : (s || 'error')));
+      tried.push(model + ':' + (e.name === 'AbortError' ? 'timeout' : (s || 'error' + (e.cause && e.cause.code ? '-' + e.cause.code : ''))) + '(' + Math.round((Date.now() - ta) / 1000) + 'dtk)'); // + lama percobaan, untuk diagnosa
       if (e.name === 'AbortError') { msg = 'Pembuatan gambar terlalu lama, coba lagi'; code = 504; }
       else if (s === 401) { authBad.add(prov); msg = (prov === 'cf' ? 'CF_API_TOKEN' : prov === 'nv' ? 'NVIDIA_API_KEY' : 'POLLINATIONS_KEY') + ' ditolak. Periksa kunci di Vercel'; code = 500; }
       else if (s === 429) { msg = 'Batas permintaan penyedia gambar tercapai (jatah harian atau per menit), coba lagi nanti'; code = 429; }
