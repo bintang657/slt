@@ -1,4 +1,5 @@
 (function () {
+  const FX = window.FX || new Proxy({}, { get: () => () => {} }); // fx.js opsional
   const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
   const q = $('#q'), msgs = $('#msgs'), view = $('#view');
   const KEY = 'slate:v2';
@@ -36,7 +37,7 @@
   const greet = () => { const h = new Date().getHours(); return 'Selamat ' + (h < 11 ? 'pagi' : h < 15 ? 'siang' : h < 18 ? 'sore' : 'malam') + ', aku Slate'; };
   const EX = ['Jelaskan blockchain dengan sederhana', 'Buatkan jadwal belajar 1 minggu', 'Beri 5 tips fokus kerja'];
 
-  function bubble(role, html) { const d = document.createElement('div'); d.className = 'm ' + (role === 'user' ? 'u' : 'a'); d.innerHTML = html; msgs.appendChild(d); msgs.scrollTop = msgs.scrollHeight; return d; }
+  function bubble(role, html) { const d = document.createElement('div'); d.className = 'm ' + (role === 'user' ? 'u' : 'a'); d.innerHTML = html; msgs.appendChild(d); msgs.scrollTop = msgs.scrollHeight; FX.bubble(d, role); return d; }
   function actions(el, text, last) {
     el.querySelector('.acts')?.remove();
     const a = document.createElement('div'); a.className = 'acts';
@@ -60,6 +61,7 @@
     if (!m.length) {
       msgs.innerHTML = '<div class="empty"><div class="eh"><div class="logo"><img src="assets/icon.png?v=8" alt="" class="lg"></div><b class="hi">' + greet() + '</b></div></div>';
       $('#exs').innerHTML = mode === 'chat' ? EX.map(t => '<button class="chip">' + t + '</button>').join('') : '';
+      FX.empty();
     } else {
       $('#exs').innerHTML = '';
       m.forEach((x, i) => { const el = bubble(x.r, x.r === 'user' ? esc(x.c) : md(x.c)); if (x.r !== 'user') actions(el, x.c, i === m.length - 1); });
@@ -72,19 +74,20 @@
     if (!items.length) { hl.innerHTML = '<p class="note">' + (chats.length ? 'Tidak ditemukan.' : 'Belum ada riwayat. Mulai chat dan percakapan akan tersimpan di sini.') + '</p>'; return; }
     hl.innerHTML = '';
     items.forEach(c => {
-      const d = document.createElement('div'); d.className = 'hit' + (cur && cur.id === c.id ? ' on' : ''); d.style.setProperty('--i', Math.min(items.indexOf(c), 12));
+      const d = document.createElement('div'); d.className = 'hit' + (cur && cur.id === c.id ? ' on' : ''); d.dataset.id = c.id; d.style.setProperty('--i', Math.min(items.indexOf(c), 12));
       d.innerHTML = '<span class="e">' + SV.chat + '</span><div><b></b></div><span class="ha"><button aria-label="Hapus">' + SV.x + '</button></span>';
       d.querySelector('b').textContent = c.t;
       d.onclick = e => { if (e.target.closest('.ha')) { chats = chats.filter(z => z.id !== c.id); save(); if (cur && cur.id === c.id) cur = null; render(); return; } if (busy) return; cur = c; render(); nav(false); };
       hl.appendChild(d);
     });
+    FX.list(hl);
   }
   function nav(open) { if (innerWidth <= 760) document.body.classList.toggle('nav-open', open); else document.body.classList.toggle('nosb', !open); }
   function newChat() { if (ac) ac.abort(); cur = null; q.value = ''; render(); nav(false); }
 
   async function ask() {
     const el = bubble('a', '<div class="think">Slate sedang berpikir\u2026</div><div class="dots"><span></span><span></span><span></span></div>');
-    busy = true; document.body.classList.add('busy'); ac = new AbortController(); let out = '', tm = 0, dirty = false;
+    FX.dots(el); busy = true; document.body.classList.add('busy'); ac = new AbortController(); let out = '', tm = 0, dirty = false;
     const near = () => msgs.scrollHeight - msgs.scrollTop - msgs.clientHeight < 140;
     const paint = () => { tm = 0; if (!dirty) return; dirty = false; const s = near(); el.innerHTML = md(out); if (s) msgs.scrollTop = msgs.scrollHeight; };
     const sched = () => { dirty = true; if (!tm) tm = setTimeout(() => requestAnimationFrame(paint), 50); };
@@ -119,7 +122,7 @@
     if (!cur.m.length) view.classList.remove('fresh');
     msgs.querySelector('.empty')?.remove(); $('#exs').innerHTML = ''; $('#ttl').textContent = cur.t;
     $$('.acts [data-last]').forEach(b => b.remove());
-    cur.m.push({ r: 'user', c: text }); save(); bubble('user', esc(text)); q.value = ''; q.style.height = ''; list(); ask();
+    cur.m.push({ r: 'user', c: text }); save(); bubble('user', esc(text)); q.value = ''; q.style.height = ''; FX.send(); list(); ask();
   }
   function regen() { if (busy || !cur) return; if (cur.m.at(-1).r !== 'user') cur.m.pop(); msgs.lastElementChild?.remove(); save(); ask(); }
 
@@ -158,7 +161,7 @@
   // Chromium/WebView menampilkan pembiasan penuh; browser lain memakai kaca buram (fallback CSS).
   const LQ = (function () {
     const SEL = '#nav,.cbox,#hbtn,#clr,.pbox,#toast,.m,#exs .chip';
-    if (!/Chrome\/\d+/.test(navigator.userAgent)) return { scan() {} };
+    if (!/Chrome\/\d+/.test(navigator.userAgent)) return { scan() {}, pulse() {} };
     const NS = 'http://www.w3.org/2000/svg';
     const svg = document.createElementNS(NS, 'svg'); svg.setAttribute('width', '0'); svg.setAttribute('height', '0'); svg.setAttribute('aria-hidden', 'true'); svg.style.cssText = 'position:absolute;pointer-events:none';
     const defs = document.createElementNS(NS, 'defs'); svg.appendChild(defs); document.body.appendChild(svg);
@@ -190,7 +193,7 @@
     }
     function apply(el) {
       if (document.body.classList.contains('busy') && el.classList.contains('a')) return; // gelembung yang sedang mengetik
-      const r = el.getBoundingClientRect(), w = Math.round(r.width), h = Math.round(r.height); if (w < 8 || h < 8) return;
+      const w = el.offsetWidth, h = el.offsetHeight; if (w < 8 || h < 8) return; // offsetWidth: tidak terpengaruh transform animasi GSAP
       const rad = Math.min(parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0, w / 2, h / 2);
       el.style.setProperty('--lqf', 'url(#' + filterId(w, h, Math.round(rad)) + ')');
     }
@@ -199,8 +202,15 @@
     function scan(r) { if (r.matches && r.matches(SEL)) add(r); if (r.querySelectorAll) r.querySelectorAll(SEL).forEach(add); }
     scan(document.body);
     new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => { if (n.nodeType === 1) scan(n); }))).observe(document.body, { childList: true, subtree: true });
-    return { scan(r) { r.querySelectorAll(SEL).forEach(apply); } };
+    // denyut pembiasan: skala displacement melonjak lalu kembali elastis (GSAP)
+    function pulse(el, k) {
+      const g = window.gsap, m = ((el.style.getPropertyValue('--lqf') || '').match(/#(lq\d+)/) || [])[1]; if (!g || !m) return;
+      const f = svg.querySelector('#' + m); if (!f) return;
+      f.querySelectorAll('feDisplacementMap').forEach(n => { const b = n.__b || (n.__b = parseFloat(n.getAttribute('scale'))); g.fromTo(n, { attr: { scale: b * k } }, { attr: { scale: b }, duration: 1.5, ease: 'elastic.out(1,.4)', overwrite: true }); });
+    }
+    return { scan(r) { r.querySelectorAll(SEL).forEach(apply); }, pulse };
   })();
+  window.LQ = LQ;
   // palet "Cari alat" (Ctrl K)
   const pal = $('#pal'), pq = $('#pq'), pl = $('#pl'); let pi = 0, pItems = [];
   function palRender() {
@@ -238,4 +248,5 @@
   };
   if (innerWidth > 760) document.body.classList.remove('nosb');
   render();
+  FX.boot();
 })();
