@@ -13,6 +13,18 @@ Teks dari file pengguna sudah diekstrak dan ditaruh di blok [LAMPIRAN: nama] ...
 - Tanpa pertanyaan spesifik: beri ringkasan singkat, poin penting, hal yang janggal atau perlu diperhatikan, lalu tawarkan analisis lanjutan.
 - Gambar yang terlampir bisa kamu lihat langsung. Bacalah teks di dalamnya bila relevan.`;
 
+// Pencarian web real-time: alat bawaan Groq "browser_search" (jalan di server Groq, tanpa kunci tambahan).
+// Hanya didukung model openai/gpt-oss-*. Matikan dengan env WEB_SEARCH=off.
+const SEARCH_RULES = `PENCARIAN WEB REAL-TIME.
+Kamu punya alat pencarian internet (browser_search) dan boleh memakainya sendiri.
+- CARI bila pertanyaan menyangkut hal terkini atau yang bisa berubah: berita, harga, kurs, skor, cuaca, jadwal, rilis/versi terbaru, jabatan/orang saat ini, hukum/aturan yang berlaku, atau saat pengguna memintanya ("cari", "terbaru", "hari ini", "sekarang"). Juga cari bila kamu tidak yakin pada fakta spesifik.
+- JANGAN cari untuk obrolan biasa, kreativitas, matematika, kode umum, atau pengetahuan yang stabil.
+- Dasarkan jawaban pada isi halaman yang kamu temukan; bila sumber saling bertentangan atau tidak ada hasil, katakan terus terang. Jangan mengarang URL.
+- Setelah jawaban, tulis baris "Sumber:" berisi 1-4 tautan markdown [judul](url) yang benar-benar kamu pakai. Tanpa pencarian, jangan tulis "Sumber:".
+- Sebut tanggal/waktu data bila relevan. Jawaban tetap ringkas dan memakai bahasa pengguna.`;
+const NO_SEARCH = 'Catatan: pencarian web sedang tidak tersedia untuk permintaan ini. Jangan mengaku sudah mencari. Untuk hal terkini, jelaskan batasan pengetahuanmu dan sarankan pengguna memeriksa sumber resmi.';
+const SKIP_SEARCH = new Set(['terjemah', 'ringkas', 'matematika']); // tugas murni transformasi: tidak perlu internet
+
 const fsz = n => !n ? '' : n < 1024 ? n + ' B' : n < 1048576 ? Math.round(n / 1024) + ' KB' : (n / 1048576).toFixed(1) + ' MB';
 const fit = (t, cap) => t.length <= cap ? t : t.slice(0, Math.floor(cap * .7)) + '\n\n[… ' + (t.length - cap) + ' karakter di tengah dipotong …]\n\n' + t.slice(-Math.floor(cap * .3));
 const okImg = u => typeof u === 'string' && /^data:image\/(jpeg|png|webp);base64,/.test(u) && u.length < 2500000;
@@ -72,7 +84,9 @@ module.exports = async (req, res) => {
   const prevUsers = raw.filter(m => m.role === 'user').slice(0, -1).slice(-3).map(m => m.content.slice(0, 1500));
   const skill = pick(b.mode, lastRaw && (lastRaw.content + ' ' + names), prevUsers);
   const styleText = typeof b.style === 'string' && Object.hasOwn(STYLES, b.style) ? STYLES[b.style] : ''; // hasOwn: kunci seperti "constructor" tidak lolos
-  const system = `${BASE}\nHari ini ${today}.\n\n${skill.text}${styleText ? '\n\nGaya jawab: ' + styleText : ''}${hasFiles || images.length ? '\n\n' + FILE_RULES : ''}`;
+  const useSearch = process.env.WEB_SEARCH !== 'off' && !images.length && !hasFiles && !SKIP_SEARCH.has(skill.id);
+  const system = `${BASE}\nHari ini ${today}.\n\n${skill.text}${styleText ? '\n\nGaya jawab: ' + styleText : ''}${hasFiles || images.length ? '\n\n' + FILE_RULES : ''}${useSearch ? '\n\n' + SEARCH_RULES : ''}`;
+  const noSearchSys = system.replace(SEARCH_RULES, NO_SEARCH); // dipakai bila alat pencarian ditolak
   const textModel = process.env.GROQ_MODEL || 'openai/gpt-oss-20b';
   // Daftar model gambar: env > bawaan > hasil pencarian di akun Groq (hanya dicari bila yang pertama ditolak).
   const visionFound = async () => {
@@ -86,14 +100,14 @@ module.exports = async (req, res) => {
 
   try {
     const up = new AbortController(); res.on('close', () => up.abort()); // klien berhenti/terputus -> hentikan juga permintaan ke Groq
-    const call = (extra, model) => fetch('https://api.groq.com/openai/v1/chat/completions', {
+    const call = (extra, model, sys = system) => fetch('https://api.groq.com/openai/v1/chat/completions', {
       method: 'POST', signal: up.signal,
       headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key },
-      body: JSON.stringify(Object.assign({ model, max_tokens: skill.max || (skill.effort === 'high' ? 6000 : 4000), stream: true, temperature: skill.temp, messages: [{ role: 'system', content: system }, ...msgs] }, extra))
+      body: JSON.stringify(Object.assign({ model, max_tokens: skill.max || (skill.effort === 'high' ? 6000 : 4000), stream: true, temperature: skill.temp, messages: [{ role: 'system', content: sys }, ...msgs] }, extra))
     });
     // reasoning_effort: berpikir lebih dalam untuk kode/matematika (tidak dipakai model gambar).
     // Jika model teks tidak mendukung, ulangi tanpa parameter itu.
-    let r;
+    let r, searched = false;
     if (images.length) {
       let cands = [vmodel || process.env.GROQ_VISION_MODEL || 'meta-llama/llama-4-scout-17b-16e-instruct'], more = false;
       for (let k = 0; k < cands.length; k++) {
@@ -104,8 +118,12 @@ module.exports = async (req, res) => {
         if (k === cands.length - 1 && !more) { more = true; const f = await visionFound(); cands = cands.concat(['meta-llama/llama-4-maverick-17b-128e-instruct'], f).filter((m, i, a) => a.indexOf(m) === i && !cands.slice(0, k + 1).includes(m) || i < k + 1); }
       }
     } else {
-      r = await call({ reasoning_effort: skill.effort }, textModel);
-      if (r.status === 400) r = await call({}, textModel);
+      const plain = { reasoning_effort: skill.effort };
+      searched = useSearch;
+      r = await call(searched ? Object.assign({ tools: [{ type: 'browser_search' }] }, plain) : plain, textModel);
+      // model tidak mendukung alat pencarian / layanan pencarian error: ulangi tanpa pencarian (dengan catatan ke model)
+      if (searched && (r.status === 400 || r.status === 404 || r.status === 422 || r.status >= 500)) { searched = false; r = await call(plain, textModel, noSearchSys); }
+      if (r.status === 400) r = await call({}, textModel, searched ? system : noSearchSys);
     }
     if (!r.ok) {
       let d = ''; try { d = ((await r.json()).error || {}).message || ''; } catch (e) {}
@@ -117,7 +135,7 @@ module.exports = async (req, res) => {
     }
     res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
     res.setHeader('Cache-Control', 'no-cache, no-transform');
-    res.setHeader('X-Slate-Skill', skill.id);
+    res.setHeader('X-Slate-Skill', skill.id); res.setHeader('X-Slate-Search', searched ? '1' : '0');
     for await (const chunk of r.body) res.write(chunk);
     res.end();
   } catch (e) {
