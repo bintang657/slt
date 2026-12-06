@@ -8,11 +8,23 @@
   const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   const toast = t => { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), 1800); };
   const copy = t => (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast('Tersalin'), () => toast('Gagal menyalin'));
+  const inl = s => s.replace(/(^|[^`])`([^`\n]+)`/g, '$1<code>$2</code>').replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>').replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+  const isRow = l => /^\s*\|.+\|\s*$/.test(l);
   function md(t) {
-    return esc(t)
-      .replace(/```(\w*)\n?([\s\S]*?)(```|$)/g, (m, l, c) => '<pre><button class="cp" data-cp>Salin</button><code>' + c + '</code></pre>')
-      .replace(/(^|[^`])`([^`\n]+)`/g, '$1<code>$2</code>')
-      .replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>');
+    return esc(t).split(/(```[\s\S]*?(?:```|$))/).map(p => {
+      if (p.startsWith('```')) return '<pre><button class="cp" data-cp>Salin</button><code>' + p.replace(/^```\w*\n?/, '').replace(/```$/, '') + '</code></pre>';
+      const L = p.split('\n'), o = [];
+      for (let i = 0; i < L.length; i++) {
+        if (isRow(L[i])) {
+          let r = []; while (i < L.length && isRow(L[i])) r.push(L[i++]); i--;
+          r = r.filter(x => !/^\s*\|[\s:|-]+\|\s*$/.test(x));
+          o.push('<div class="tw"><table>' + r.map((x, k) => '<tr>' + x.trim().slice(1, -1).split('|').map(c => '<' + (k ? 'td' : 'th') + '>' + inl(c.trim()) + '</' + (k ? 'td' : 'th') + '>').join('') + '</tr>').join('') + '</table></div>');
+          continue;
+        }
+        o.push(inl(L[i].replace(/^#{1,3}\s+(.*)$/, '<b class="h">$1</b>').replace(/^\s*[-*]\s+/, '\u2022 ')));
+      }
+      return o.join('\n');
+    }).join('');
   }
   const SV = {
     copy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>',
@@ -29,12 +41,14 @@
     el.querySelector('.acts')?.remove();
     const a = document.createElement('div'); a.className = 'acts';
     a.innerHTML = '<button data-a="copy" aria-label="Salin">' + SV.copy + '</button><button data-a="spk" aria-label="Bacakan">' + SV.spk + '</button>' +
-      (last ? '<button class="rg" data-a="rg" aria-label="Ulangi">' + SV.rg + '</button><button data-a="Lanjutkan">Lanjutkan</button><button data-a="Lebih singkat">Lebih singkat</button><button data-a="Beri contoh">Beri contoh</button>' : '');
+      (last ? '<button class="rg" data-last data-a="rg" aria-label="Ulangi">' + SV.rg + '</button><button data-last data-a="Lanjutkan">Lanjutkan</button><button data-last data-a="Lebih singkat">Lebih singkat</button><button data-last data-a="Beri contoh">Beri contoh</button><button data-last data-a="edit">Edit pesan</button><button data-last data-a="share">Bagikan</button>' : '');
     a.onclick = e => {
       const b = e.target.closest('button'); if (!b) return; const k = b.dataset.a;
       if (k === 'copy') copy(text);
       else if (k === 'spk') { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text.replace(/[*`#]/g, '')); u.lang = 'id-ID'; speechSynthesis.speak(u); }
       else if (k === 'rg') regen();
+      else if (k === 'edit') editLast();
+      else if (k === 'share') share();
       else send(k);
     };
     el.appendChild(a);
@@ -69,7 +83,7 @@
   function newChat() { if (ac) ac.abort(); cur = null; q.value = ''; render(); nav(false); }
 
   async function ask() {
-    const el = bubble('a', '<span class="dots"><span></span><span></span><span></span></span>');
+    const el = bubble('a', '<div class="think">Slate sedang berpikir\u2026</div><div class="dots"><span></span><span></span><span></span></div>');
     busy = true; document.body.classList.add('busy'); ac = new AbortController(); let out = '';
     try {
       const r = await fetch('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ac.signal,
@@ -98,11 +112,22 @@
     if (!cur) { cur = { id: Date.now(), t: text.slice(0, 40), m: [] }; chats.unshift(cur); }
     if (!cur.m.length) view.classList.remove('fresh');
     msgs.querySelector('.empty')?.remove(); $('#exs').innerHTML = ''; $('#ttl').textContent = cur.t;
-    $$('.acts .rg,.acts [data-a="Lanjutkan"],.acts [data-a="Lebih singkat"],.acts [data-a="Beri contoh"]').forEach(b => b.remove());
+    $$('.acts [data-last]').forEach(b => b.remove());
     cur.m.push({ r: 'user', c: text }); save(); bubble('user', esc(text)); q.value = ''; q.style.height = ''; list(); ask();
   }
   function regen() { if (busy || !cur) return; if (cur.m.at(-1).r !== 'user') cur.m.pop(); msgs.lastElementChild?.remove(); save(); ask(); }
 
+  function editLast() {
+    if (busy || !cur) return;
+    while (cur.m.length && cur.m.at(-1).r !== 'user') cur.m.pop();
+    const u = cur.m.pop(); if (!u) return;
+    save(); render(); q.value = u.c; q.focus(); q.oninput();
+  }
+  function share() {
+    if (!cur) return;
+    const text = cur.t + '\n\n' + cur.m.map(x => (x.r === 'user' ? 'Saya: ' : 'Slate: ') + x.c).join('\n\n');
+    if (navigator.share) navigator.share({ title: cur.t, text }).catch(() => {}); else copy(text).then(() => toast('Percakapan tersalin'));
+  }
   q.oninput = () => { q.style.height = 'auto'; q.style.height = Math.min(q.scrollHeight, 220) + 'px'; };
   q.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && innerWidth > 760) { e.preventDefault(); send(q.value); } };
   $('#go').onclick = () => busy ? ac.abort() : send(q.value);
