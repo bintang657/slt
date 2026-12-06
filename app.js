@@ -6,6 +6,9 @@
   const KEY = 'slate:v2';
   let chats = [], cur = null, mode = 'chat', style = '', ac = null, busy = false;
   try { chats = JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (e) { chats = []; }
+  // buang entri rusak/kosong agar satu data korup tidak mematikan seluruh aplikasi saat dibuka
+  chats = (Array.isArray(chats) ? chats : []).filter(c => c && c.id != null && typeof c.t === 'string' && Array.isArray(c.m))
+    .map(c => { c.m = c.m.filter(x => x && typeof x.c === 'string' && (x.r === 'user' || x.r === 'a')); return c; }).filter(c => c.m.length);
   const save = () => {
     while (chats.length > 50) dropChat(chats.pop()); // batasi 50 chat; lampiran & gambar milik chat yang dibuang ikut dihapus
     try { localStorage.setItem(KEY, JSON.stringify(chats)); } catch (e) { if (!save.warned) { save.warned = 1; toast('Penyimpanan penuh: chat terbaru mungkin tidak tersimpan. Hapus beberapa chat lama.'); } }
@@ -53,7 +56,7 @@
     a.onclick = e => {
       const b = e.target.closest('button'); if (!b) return; const k = b.dataset.a;
       if (k === 'copy') copy(text);
-      else if (k === 'spk') { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text.replace(/[*`#]/g, '')); u.lang = 'id-ID'; speechSynthesis.speak(u); }
+      else if (k === 'spk') { if (!window.speechSynthesis) return toast('Pembaca suara tidak didukung di perangkat ini'); speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text.replace(/[*`#]/g, '')); u.lang = 'id-ID'; speechSynthesis.speak(u); }
       else if (k === 'dl') dl(el.__g);
       else if (k === 'rg') regen();
       else if (k === 'edit') editLast();
@@ -85,13 +88,13 @@
       const d = document.createElement('div'); d.className = 'hit' + (cur && cur.id === c.id ? ' on' : ''); d.dataset.id = c.id; d.style.setProperty('--i', Math.min(items.indexOf(c), 12));
       d.innerHTML = '<span class="e">' + SV.chat + '</span><div><b></b></div><span class="ha"><button aria-label="Hapus">' + SV.x + '</button></span>';
       d.querySelector('b').textContent = c.t;
-      d.onclick = e => { if (e.target.closest('.ha')) { chats = chats.filter(z => z.id !== c.id); dropChat(c); save(); if (cur && cur.id === c.id) cur = null; render(); return; } if (busy) return; cur = c; render(); nav(false); };
+      d.onclick = e => { if (e.target.closest('.ha')) { chats = chats.filter(z => z.id !== c.id); dropChat(c); save(); if (cur && cur.id === c.id) cur = null; render(); return; } if (busy) return; if (cur && cur !== c && !cur.m.length) chats = chats.filter(z => z !== cur); cur = c; render(); nav(false); };
       hl.appendChild(d);
     });
     FX.list(hl);
   }
   function nav(open) { if (innerWidth <= 760) document.body.classList.toggle('nav-open', open); else document.body.classList.toggle('nosb', !open); }
-  function newChat() { if (ac) ac.abort(); ATT.clear(); cur = null; q.value = ''; render(); nav(false); }
+  function newChat() { if (ac) ac.abort(); ATT.clear(); if (cur && !cur.m.length) { chats = chats.filter(c => c !== cur); save(); } cur = null; q.value = ''; render(); nav(false); }
 
   async function ask() {
     const el = bubble('a', '<div class="think">Slate sedang berpikir\u2026</div><div class="dots"><span></span><span></span><span></span></div>');
@@ -135,6 +138,7 @@
     if (!text && !st.ok) { if (st.bad) toast('File gagal dibaca'); return; }
     const files = ATT.take(); if (ATT.imgCount(files) > 4) toast('Hanya 4 gambar pertama yang dibaca');
     if (!cur) { cur = { id: Date.now(), t: (text || (files[0] && files[0].name) || 'Lampiran').slice(0, 40), m: [] }; chats.unshift(cur); }
+    else if (!cur.m.length) cur.t = (text || (files[0] && files[0].name) || 'Lampiran').slice(0, 40); // chat kosong hasil edit pesan pertama: judul ikut diperbarui
     if (!cur.m.length) view.classList.remove('fresh');
     msgs.querySelector('.empty')?.remove(); $('#exs').innerHTML = ''; $('#ttl').textContent = cur.t;
     $$('.acts [data-last]').forEach(b => b.remove());
@@ -250,7 +254,8 @@
     if (rec) { rec.stop(); return; }
     rec = new SR(); rec.lang = 'id-ID'; rec.interimResults = true; $('#mic').classList.add('rec');
     rec.onresult = e => { q.value = [...e.results].map(r => r[0].transcript).join(''); q.oninput(); };
-    rec.onend = rec.onerror = () => { $('#mic').classList.remove('rec'); rec = null; };
+    const done = () => { $('#mic').classList.remove('rec'); rec = null; };
+    rec.onend = done; rec.onerror = e => { toast(e && e.error === 'not-allowed' ? 'Izin mikrofon ditolak' : e && e.error === 'no-speech' ? 'Tidak ada suara terdengar' : 'Mikrofon tidak bisa dipakai'); done(); };
     rec.start();
   };
   // ===== Liquid Glass: pembiasan SVG (feDisplacementMap) + backdrop-filter =====
