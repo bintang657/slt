@@ -39,10 +39,12 @@ module.exports = async (req, res) => {
   for (let i = raw.length - 1; i >= Math.max(0, raw.length - 6); i--) {
     if (raw[i].role === 'user' && Array.isArray(raw[i].images) && raw[i].images.some(okImg)) { imgAt = i; break; }
   }
-  let images = [], hasFiles = false, budget = Number(process.env.MAX_FILE_CHARS) || 110000; // total karakter lampiran per permintaan
+  let images = [], hasFiles = false, budget = Number(process.env.MAX_FILE_CHARS) || 110000, // total karakter lampiran per permintaan
+    ctx = Number(process.env.MAX_CTX_CHARS) || 150000; // total karakter teks percakapan (di luar lampiran)
   const msgs = new Array(raw.length);
   for (let i = raw.length - 1; i >= 0; i--) { // dari yang terbaru, agar file terbaru dapat jatah penuh
-    const m = raw[i], blocks = []; let text = m.content.slice(0, 8000);
+    // pesan pengguna maks 30.000 karakter, jawaban asisten 12.000; bila lebih, bagian tengah dipotong dengan penanda (bukan diam-diam)
+    const m = raw[i], blocks = []; let text = fit(m.content, Math.max(1500, Math.min(m.role === 'user' ? 30000 : 12000, ctx))); ctx -= text.length;
     if (m.role === 'user' && Array.isArray(m.files)) {
       m.files.slice(0, 8).forEach(f => {
         if (!f || typeof f.name !== 'string') return;
@@ -68,7 +70,8 @@ module.exports = async (req, res) => {
   const names = lastRaw && Array.isArray(lastRaw.files) ? lastRaw.files.map(f => f && clean(f.name)).filter(Boolean).join(' ') : '';
   const prevUsers = raw.filter(m => m.role === 'user').slice(0, -1).slice(-3).map(m => m.content.slice(0, 1500));
   const skill = pick(b.mode, lastRaw && (lastRaw.content + ' ' + names), prevUsers);
-  const system = `${BASE}\nHari ini ${today}.\n\n${skill.text}${STYLES[b.style] ? '\n\nGaya jawab: ' + STYLES[b.style] : ''}${hasFiles || images.length ? '\n\n' + FILE_RULES : ''}`;
+  const styleText = typeof b.style === 'string' && Object.hasOwn(STYLES, b.style) ? STYLES[b.style] : ''; // hasOwn: kunci seperti "constructor" tidak lolos
+  const system = `${BASE}\nHari ini ${today}.\n\n${skill.text}${styleText ? '\n\nGaya jawab: ' + styleText : ''}${hasFiles || images.length ? '\n\n' + FILE_RULES : ''}`;
   const textModel = process.env.GROQ_MODEL || 'openai/gpt-oss-20b';
   // Daftar model gambar: env > bawaan > hasil pencarian di akun Groq (hanya dicari bila yang pertama ditolak).
   const visionFound = async () => {
@@ -81,8 +84,9 @@ module.exports = async (req, res) => {
   };
 
   try {
+    const up = new AbortController(); res.on('close', () => up.abort()); // klien berhenti/terputus -> hentikan juga permintaan ke Groq
     const call = (extra, model) => fetch('https://api.groq.com/openai/v1/chat/completions', {
-      method: 'POST',
+      method: 'POST', signal: up.signal,
       headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key },
       body: JSON.stringify(Object.assign({ model, max_tokens: skill.max || (skill.effort === 'high' ? 6000 : 4000), stream: true, temperature: skill.temp, messages: [{ role: 'system', content: system }, ...msgs] }, extra))
     });

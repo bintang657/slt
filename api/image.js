@@ -59,9 +59,12 @@ module.exports = async (req, res) => {
   if (!plan.length) return res.status(500).json({ error: 'Belum ada kunci gambar di Vercel. Isi CF_ACCOUNT_ID + CF_API_TOKEN (Cloudflare, gratis).' });
 
   let msg = 'Layanan gambar tidak merespons', code = 502, authBad = new Set();
+  const t0 = Date.now(), LIMIT = Number(process.env.IMG_DEADLINE_MS) || 55000; // harus di bawah maxDuration (60 dtk) di vercel.json
   for (const [prov, model, fn] of plan) {
     if (authBad.has(prov)) continue;
-    const ac = new AbortController(), tm = setTimeout(() => ac.abort(), 45000);
+    const left = LIMIT - (Date.now() - t0);
+    if (left < 8000) break; // sisa waktu terlalu sedikit untuk model berikutnya; balas rapi sebelum fungsi dimatikan Vercel
+    const ac = new AbortController(), tm = setTimeout(() => ac.abort(), Math.min(45000, left));
     try {
       const out = await fn(model, prompt, w, h, seed, ac.signal);
       if (out.buf.length > MAX_BYTES) { msg = 'Gambar terlalu besar'; continue; }
