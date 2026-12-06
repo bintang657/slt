@@ -160,7 +160,7 @@
   // ===== Liquid Glass: pembiasan SVG (feDisplacementMap) + backdrop-filter =====
   // Chromium/WebView menampilkan pembiasan penuh; browser lain memakai kaca buram (fallback CSS).
   const LQ = (function () {
-    const SEL = '#nav,.cbox,#hbtn,#clr,.pbox,#toast,.m,#exs .chip';
+    const SEL = '#nav,.cbox,.pbox'; // hanya panel besar agar ringan
     if (!/Chrome\/\d+/.test(navigator.userAgent)) return { scan() {}, pulse() {} };
     const NS = 'http://www.w3.org/2000/svg';
     const svg = document.createElementNS(NS, 'svg'); svg.setAttribute('width', '0'); svg.setAttribute('height', '0'); svg.setAttribute('aria-hidden', 'true'); svg.style.cssText = 'position:absolute;pointer-events:none';
@@ -206,7 +206,7 @@
     function pulse(el, k) {
       const g = window.gsap, m = ((el.style.getPropertyValue('--lqf') || '').match(/#(lq\d+)/) || [])[1]; if (!g || !m) return;
       const f = svg.querySelector('#' + m); if (!f) return;
-      f.querySelectorAll('feDisplacementMap').forEach(n => { const b = n.__b || (n.__b = parseFloat(n.getAttribute('scale'))); g.fromTo(n, { attr: { scale: b * k } }, { attr: { scale: b }, duration: 1.5, ease: 'elastic.out(1,.4)', overwrite: true }); });
+      f.querySelectorAll('feDisplacementMap').forEach(n => { const b = n.__b || (n.__b = parseFloat(n.getAttribute('scale'))); g.fromTo(n, { attr: { scale: b * k } }, { attr: { scale: b }, duration: 1.3, ease: 'power3.out', overwrite: true }); });
     }
     return { scan(r) { r.querySelectorAll(SEL).forEach(apply); }, pulse };
   })();
