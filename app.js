@@ -302,7 +302,7 @@
   // pintasan papan ketik
   addEventListener('keydown', e => {
     const k = (e.key || '').toLowerCase();
-    else if (e.altKey && k === 'h') { e.preventDefault(); nav(innerWidth <= 760 ? !document.body.classList.contains('nav-open') : document.body.classList.contains('nosb')); }
+    if (e.altKey && k === 'h') { e.preventDefault(); nav(innerWidth <= 760 ? !document.body.classList.contains('nav-open') : document.body.classList.contains('nosb')); }
     else if (e.altKey && k === 'n') { e.preventDefault(); newChat(); }
   });
   if (innerWidth > 760) document.body.classList.remove('nosb');
