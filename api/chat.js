@@ -1,5 +1,5 @@
 // Vercel Serverless Function: kunci API hanya ada di server (Environment Variable).
-const { BASE, pick } = require('../lib/skills'); // registry skill kosong; gunakan baseline coding
+const { BASE, pick } = require('../lib/skills'); // auto-select skill paling relevan dari prompt
 const hits = new Map(); // pembatas sederhana per IP (per instance server)
 
 // Aturan tambahan bila pengguna melampirkan file/gambar.
@@ -97,7 +97,7 @@ module.exports = async (req, res) => {
   const today = new Date().toLocaleDateString('id-ID', { dateStyle: 'full', timeZone: 'Asia/Jakarta' });
   const lastRaw = [...raw].reverse().find(m => m.role === 'user');
   const names = lastRaw && Array.isArray(lastRaw.files) ? lastRaw.files.map(f => f && clean(f.name)).filter(Boolean).join(' ') : '';
-  const skill = pick();
+  const skill = pick(lastRaw ? lastRaw.content : '', b.skillId);
   const lastA = [...raw].reverse().find(m => m.role === 'assistant');
   const useFile = WANTS_FILE.test((lastRaw ? lastRaw.content.slice(0, 3000) : '') + ' ' + names) || !!(lastA && lastA.content.includes('[[FILE:'));
   const useSearch = process.env.WEB_SEARCH !== 'off' && !images.length && !hasFiles && !SKIP_SEARCH.has(skill.id);
@@ -151,7 +151,7 @@ module.exports = async (req, res) => {
     }
     res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
     res.setHeader('Cache-Control', 'no-cache, no-transform');
-    res.setHeader('X-Slate-Skill', 'none'); res.setHeader('X-Slate-Search', searched ? '1' : '0');
+    res.setHeader('X-Slate-Skill', skill.id); res.setHeader('X-Slate-Search', searched ? '1' : '0');
     for await (const chunk of r.body) res.write(chunk);
     res.end();
   } catch (e) {
