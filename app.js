@@ -299,41 +299,12 @@
     return { scan(r) { r.querySelectorAll(SEL).forEach(apply); }, pulse };
   })();
   window.LQ = LQ;
-  // palet "Cari alat" (Ctrl K)
-  const pal = $('#pal'), pq = $('#pq'), pl = $('#pl'); let pi = 0, pItems = [];
-  function palRender() {
-    const f = pq.value.trim().toLowerCase(); pItems = $$('#mm .mi').filter(b => b.textContent.trim().toLowerCase().includes(f));
-    pi = Math.min(pi, Math.max(0, pItems.length - 1)); pl.innerHTML = '';
-    if (!pItems.length) { pl.innerHTML = '<p class="note">Alat tidak ditemukan.</p>'; return; }
-    pItems.forEach((b, i) => { const d = document.createElement('button'); d.className = 'pi' + (i === pi ? ' on' : ''); d.innerHTML = '<span class="e">' + b.querySelector('.e').innerHTML + '</span><div><b></b><small>Pindah ke mode ini</small></div>'; d.querySelector('b').textContent = b.textContent.trim(); d.onclick = () => palPick(b); pl.appendChild(d); });
-  }
-  function palOpen() { if (innerWidth <= 760) nav(false); pal.classList.add('on'); pq.value = ''; pi = 0; palRender(); setTimeout(() => pq.focus(), 60); }
-  function palClose() { pal.classList.remove('on'); pq.blur(); }
-  function palPick(b) { palClose(); b.click(); q.focus(); }
-  pq.oninput = () => { pi = 0; palRender(); };
-  pq.onkeydown = e => {
-    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (pItems.length) { pi = (pi + (e.key === 'ArrowDown' ? 1 : -1) + pItems.length) % pItems.length; palRender(); pl.children[pi] && pl.children[pi].scrollIntoView({ block: 'nearest' }); } }
-    else if (e.key === 'Enter') { e.preventDefault(); if (pItems[pi]) palPick(pItems[pi]); }
-  };
-  pal.onclick = e => { if (e.target === pal) palClose(); };
-  $('#kb2').onclick = palOpen;
   // pintasan papan ketik
   addEventListener('keydown', e => {
     const k = (e.key || '').toLowerCase();
-    if ((e.ctrlKey || e.metaKey) && k === 'k') { e.preventDefault(); pal.classList.contains('on') ? palClose() : palOpen(); }
     else if (e.altKey && k === 'h') { e.preventDefault(); nav(innerWidth <= 760 ? !document.body.classList.contains('nav-open') : document.body.classList.contains('nosb')); }
     else if (e.altKey && k === 'n') { e.preventDefault(); newChat(); }
-    else if (k === 'escape') { palClose(); $('#mm').classList.remove('on'); $('#mode').setAttribute('aria-expanded', 'false'); }
   });
-  // profil: ketuk untuk mengganti nama
-  function setName(n) { $('#pn').textContent = n || 'Pengguna'; $('#av').textContent = (n || 'S').trim().charAt(0).toUpperCase() || 'S'; }
-  try { const n = localStorage.getItem('slate:name'); if (n) setName(n); } catch (e) {}
-  $('#prof').onclick = () => {
-    const p = $('#pn'); if (p.isContentEditable) return;
-    p.contentEditable = 'true'; p.focus(); const r = document.createRange(); r.selectNodeContents(p); const s = getSelection(); s.removeAllRanges(); s.addRange(r); toast('Ketik nama lalu tekan Enter');
-    p.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); p.blur(); } };
-    p.onblur = () => { p.contentEditable = 'false'; const n = p.textContent.trim().slice(0, 20); try { n ? localStorage.setItem('slate:name', n) : localStorage.removeItem('slate:name'); } catch (e) {} setName(n); getSelection().removeAllRanges(); };
-  };
   if (innerWidth > 760) document.body.classList.remove('nosb');
   render();
   FX.boot();
