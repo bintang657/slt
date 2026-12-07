@@ -5,7 +5,7 @@
   const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
   const q = $('#q'), msgs = $('#msgs'), view = $('#view');
   const KEY = 'slate:v2';
-  let chats = [], cur = null, mode = 'kode', style = '', ac = null, busy = false;
+  let chats = [], cur = null, mode = 'kode', ac = null, busy = false;
   try { chats = JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (e) { chats = []; }
   // buang entri rusak/kosong agar satu data korup tidak mematikan seluruh aplikasi saat dibuka
   chats = (Array.isArray(chats) ? chats : []).filter(c => c && c.id != null && typeof c.t === 'string' && Array.isArray(c.m))
@@ -104,7 +104,7 @@
     const flush = () => { clearTimeout(tm); paint(); };
     try {
       const r = await fetch('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ac.signal,
-        body: JSON.stringify({ mode, style, messages: await ATT.pack(cur.m) }) });
+        body: JSON.stringify({ mode, messages: await ATT.pack(cur.m) }) });
       if (!r.ok) { let e = ''; try { e = (await r.json()).error; } catch (_) {} throw new Error(e || 'Kode ' + r.status); }
       if (r.headers.get('x-slate-search') === '1') { const th = el.querySelector('.think'); if (th) th.textContent = 'Slate sedang mencari di web\u2026'; }
       const rd = r.body.getReader(), dc = new TextDecoder(); let buf = '';
