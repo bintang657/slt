@@ -104,7 +104,7 @@
     const flush = () => { clearTimeout(tm); paint(); };
     try {
       const r = await fetch('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ac.signal,
-        body: JSON.stringify({ mode, messages: await ATT.pack(cur.m) }) });
+        body: JSON.stringify({ mode, messages: await ATT.pack(cur.m), enabledSkills }) });
       if (!r.ok) { let e = ''; try { e = (await r.json()).error; } catch (_) {} throw new Error(e || 'Kode ' + r.status); }
       if (r.headers.get('x-slate-search') === '1') { const th = el.querySelector('.think'); if (th) th.textContent = 'Slate sedang mencari di web\u2026'; }
       const rd = r.body.getReader(), dc = new TextDecoder(); let buf = '';
@@ -145,7 +145,81 @@
     const um = { r: 'user', c: text }; if (files.length) um.f = files; cur.m.push(um); save(); bubble('user', ATT.fl(files) + esc(text)); q.value = ''; q.style.height = ''; FX.send(); list(); ask();
   }
 
-  const OLD_IMG = 'https://image.pollinations.ai/prompt/'; // riwayat lama (sebelum perbaikan)
+
+  // ===== Skills Manager: opt-in, saved per browser, validated again by the server =====
+  const SKILL_KEY = 'slate:skills-enabled:v1';
+  let enabledSkills = [];
+  try { const v = JSON.parse(localStorage.getItem(SKILL_KEY) || '[]'); enabledSkills = Array.isArray(v) ? [...new Set(v.filter(x => typeof x === 'string'))].slice(0, 80) : []; } catch (_) {}
+  let skillCatalog = [], skillLoaded = false, skillShown = 80;
+  const skillLayer = document.createElement('section');
+  skillLayer.className = 'skills-layer';
+  skillLayer.id = 'skills-layer';
+  skillLayer.setAttribute('aria-label', 'Skills Manager');
+  skillLayer.innerHTML = '<div class="skills-panel" role="dialog" aria-modal="true" aria-labelledby="skills-title">' +
+    '<div class="skills-head"><div class="sh-copy"><h2 id="skills-title">Skills Manager</h2><p>Kelola kemampuan tambahan Slate. Semua skill baru dimulai dalam keadaan OFF.</p></div><button class="ic" id="skills-close" aria-label="Tutup">×</button></div>' +
+    '<div class="skills-stats"><div class="skills-stat"><b id="skills-total">—</b><small>Total skill</small></div><div class="skills-stat"><b id="skills-active">0</b><small>Aktif</small></div><div class="skills-stat"><b>80</b><small>Batas per chat</small></div></div>' +
+    '<div class="skills-tools"><input class="skills-search" id="skills-search" placeholder="Cari skill, repository, atau kategori…" autocomplete="off"><button class="skills-bulk" id="skills-enable-results">Aktifkan hasil</button><button class="skills-bulk" id="skills-disable-all">Matikan semua</button></div>' +
+    '<div class="skills-list" id="skills-list"><div class="skills-empty">Memuat katalog skill…</div></div>' +
+    '<div class="skills-foot"><span id="skills-footnote">Status disimpan di perangkat ini.</span><button id="skills-load-more" type="button">Tampilkan lebih banyak</button></div></div>';
+  document.body.appendChild(skillLayer);
+  const skillEsc = s => esc(String(s || ''));
+  const saveSkills = () => { try { localStorage.setItem(SKILL_KEY, JSON.stringify(enabledSkills)); } catch (_) { toast('Tidak bisa menyimpan preferensi skill di perangkat ini'); } };
+  const skillStats = () => { $('#skills-active').textContent = enabledSkills.length; $('#skills-total').textContent = skillCatalog.length || '—'; };
+  function drawSkills() {
+    const list = $('#skills-list'), qv = ($('#skills-search').value || '').trim().toLowerCase();
+    const matches = skillCatalog.filter(s => !qv || [s.name, s.description, s.repo, s.path].join(' ').toLowerCase().includes(qv));
+    const shown = matches.slice(0, skillShown);
+    list.innerHTML = '';
+    if (!shown.length) list.innerHTML = '<div class="skills-empty">Tidak ada skill yang cocok dengan pencarian.</div>';
+    shown.forEach(s => {
+      const on = enabledSkills.includes(s.id), card = document.createElement('article');
+      card.className = 'skill-card' + (on ? ' on' : '');
+      const mark = document.createElement('span'); mark.className = 'skill-mark'; mark.textContent = String(s.name || 'S').slice(0, 2).toUpperCase();
+      const info = document.createElement('div'); info.className = 'skill-info';
+      const name = document.createElement('b'); name.textContent = s.name || s.id;
+      const meta = document.createElement('small'); meta.textContent = s.repo || 'Skill bawaan Slate';
+      info.append(name, meta);
+      const toggle = document.createElement('button'); toggle.className = 'skill-toggle'; toggle.type = 'button'; toggle.textContent = on ? 'ON' : 'OFF'; toggle.setAttribute('aria-pressed', String(on));
+      toggle.onclick = () => {
+        if (enabledSkills.includes(s.id)) enabledSkills = enabledSkills.filter(x => x !== s.id);
+        else { if (enabledSkills.length >= 80) return toast('Maksimal 80 skill aktif. Matikan skill lain terlebih dahulu.'); enabledSkills.push(s.id); }
+        saveSkills(); drawSkills();
+      };
+      card.append(mark, info, toggle);
+      if (s.url) { const link = document.createElement('a'); link.href = s.url; link.target = '_blank'; link.rel = 'noopener noreferrer'; link.textContent = '↗'; link.title = 'Buka repository'; link.style.cssText = 'color:var(--mute);font-size:16px;text-decoration:none;padding:4px'; card.append(link); }
+      list.append(card);
+    });
+    $('#skills-load-more').style.visibility = matches.length > shown.length ? 'visible' : 'hidden';
+    $('#skills-footnote').textContent = enabledSkills.length + ' skill aktif · preferensi tersimpan di browser ini';
+    skillStats();
+  }
+  async function openSkills() {
+    skillLayer.classList.add('open'); document.body.classList.add('skills-open');
+    if (!skillLoaded) {
+      try {
+        const r = await fetch('/api/skills');
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        const data = await r.json(); skillCatalog = Array.isArray(data.skills) ? data.skills : []; skillLoaded = true;
+        drawSkills();
+      } catch (_) { $('#skills-list').innerHTML = '<div class="skills-empty">Katalog skill gagal dimuat. Periksa koneksi lalu buka kembali.</div>'; }
+    } else drawSkills();
+    $('#skills-search').focus();
+  }
+  function closeSkills() { skillLayer.classList.remove('open'); document.body.classList.remove('skills-open'); }
+  $('#skill-nav').onclick = openSkills;
+  $('#skills-close').onclick = closeSkills;
+  skillLayer.addEventListener('click', e => { if (e.target === skillLayer) closeSkills(); });
+  $('#skills-search').oninput = () => { skillShown = 80; drawSkills(); };
+  $('#skills-load-more').onclick = () => { skillShown += 80; drawSkills(); };
+  $('#skills-disable-all').onclick = () => { enabledSkills = []; saveSkills(); drawSkills(); toast('Semua skill dinonaktifkan'); };
+  $('#skills-enable-results').onclick = () => {
+    const qv = ($('#skills-search').value || '').trim().toLowerCase();
+    const matches = skillCatalog.filter(s => !qv || [s.name, s.description, s.repo, s.path].join(' ').toLowerCase().includes(qv));
+    for (const s of matches) { if (!enabledSkills.includes(s.id) && enabledSkills.length < 80) enabledSkills.push(s.id); }
+    saveSkills(); drawSkills(); toast('Skill hasil pencarian diaktifkan (maks. 80)');
+  };
+  addEventListener('keydown', e => { if (e.key === 'Escape' && skillLayer.classList.contains('open')) closeSkills(); });
+\n  const OLD_IMG = 'https://image.pollinations.ai/prompt/'; // riwayat lama (sebelum perbaikan)
   const safeG = g => g && typeof g.prompt === 'string' && ((typeof g.id === 'string' && /^[a-z0-9]{6,40}$/.test(g.id)) || (typeof g.url === 'string' && g.url.indexOf(OLD_IMG) === 0)) ? g : null;
   // Gambar disimpan di IndexedDB (localStorage terlalu kecil); riwayat hanya menyimpan id + prompt.
   let gdbP; // satu koneksi dipakai ulang (sebelumnya membuka koneksi baru tiap panggilan)
