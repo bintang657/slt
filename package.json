@@ -2,6 +2,16 @@
   "name": "slate",
   "version": "4.0.0",
   "private": true,
-  "engines": { "node": ">=18" },
-  "dependencies": { "@neondatabase/serverless": "^1.0.0" }
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "@neondatabase/serverless": "^1.0.0"
+  },
+  "scripts": {
+    "test:skills": "node tests/skills.test.js",
+    "test:design": "node --test scripts/detect.test.mjs",
+    "scan:design": "node scripts/detect.mjs .",
+    "test": "node tests/skills.test.js && node --test scripts/detect.test.mjs"
+  }
 }
