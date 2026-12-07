@@ -145,15 +145,7 @@
     const um = { r: 'user', c: text }; if (files.length) um.f = files; cur.m.push(um); save(); bubble('user', ATT.fl(files) + esc(text)); q.value = ''; q.style.height = ''; FX.send(); list(); ask();
   }
 
-  // ===== Pembuat gambar: prompt disusun setia oleh server (Groq), gambar dibuat server lewat /api/image (tanpa FLUX) =====
   const OLD_IMG = 'https://image.pollinations.ai/prompt/'; // riwayat lama (sebelum perbaikan)
-  const RATIOS = { '1:1': [1024, 1024], '16:9': [1344, 768], '9:16': [768, 1344], '4:3': [1152, 864], '3:4': [864, 1152] };
-  const wantsImage = t => {
-    if (t.length > 400 || /\b(prompt|kode|code|html|css|svg|javascript|deskripsi|jelaskan|analisis|artikel|cerita|puisi|tabel|rumus|cara|bagaimana|apa itu|caption|cv|resume|email|surat|jadwal|posting|hashtag|lamaran|presentasi|slide|ide|nama|judul)\b/i.test(t)) return false;
-    return /\b(gambarkan|lukiskan|ilustrasikan|generate (an? )?image|draw)\b/i.test(t) ||
-      /\b(buat(kan|in)?|bikin(kan|in)?|generate|hasilkan|create|make)\s+(?:\S+\s+){0,2}?(gambar|foto|ilustrasi|logo|poster|wallpaper|lukisan|ikon|icon|sketsa|kartun|maskot|image|picture|photo)\b/i.test(t); // kata benda gambar harus berdekatan dengan kata kerja membuat
-  };
-  const guessRatio = t => /\b(hp|ponsel|story|vertikal|9:16)\b/i.test(t) ? '9:16' : /\b(banner|youtube|sampul|lanskap|landscape|16:9|laptop|desktop)\b/i.test(t) ? '16:9' : /\b(poster|potret|portrait|3:4)\b/i.test(t) ? '3:4' : '1:1';
   const safeG = g => g && typeof g.prompt === 'string' && ((typeof g.id === 'string' && /^[a-z0-9]{6,40}$/.test(g.id)) || (typeof g.url === 'string' && g.url.indexOf(OLD_IMG) === 0)) ? g : null;
   // Gambar disimpan di IndexedDB (localStorage terlalu kecil); riwayat hanya menyimpan id + prompt.
   let gdbP; // satu koneksi dipakai ulang (sebelumnya membuka koneksi baru tiap panggilan)
@@ -162,19 +154,6 @@
   const dropChat = c => (c.m || []).forEach(x => { (x.f || []).forEach(f => ATT.forget(f.id)); if (x.g && x.g.id) gDel(x.g.id); }); // hapus lampiran & gambar milik sebuah chat
   const gPut = async (id, blob) => { try { const d = await GDB(); await new Promise(ok => { const t = d.transaction('i', 'readwrite'); t.objectStore('i').put(blob, id); t.oncomplete = t.onerror = t.onabort = ok; }); } catch (e) {} };
   const gGet = async id => { try { const d = await GDB(); return await new Promise(ok => { const q = d.transaction('i').objectStore('i').get(id); q.onsuccess = () => ok(q.result || null); q.onerror = () => ok(null); }); } catch (e) { return null; } };
-  async function fetchImg(p, wh, seed, sg) { // minta server membuat gambar; ulangi sekali bila sibuk
-    let msg = 'Gagal membuat gambar';
-    for (let n = 0; n < 2; n++) {
-      let r; try { r = await fetch('/api/image', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: sg, body: JSON.stringify({ prompt: p, w: wh[0], h: wh[1], seed }) }); }
-      catch (e) { if (e.name === 'AbortError') throw e; msg = 'Tidak bisa terhubung ke server'; continue; }
-      if (r.ok && /^image\//.test(r.headers.get('content-type') || '')) return { blob: await r.blob(), model: r.headers.get('x-image-model') || '' };
-      let j = null; try { j = await r.json(); } catch (e) {}
-      msg = (j && j.error) || 'Server gambar error (' + r.status + ')';
-      if (r.status !== 502 && r.status !== 504 && r.status !== 429) break;
-      await new Promise(ok => setTimeout(ok, 4000));
-    }
-    throw new Error(msg);
-  }
   function gShow(el, g, last) {
     el.classList.add('gm'); el.__g = g;
     el.innerHTML = '<img class="gimg" alt="Gambar buatan Slate" width="' + (+g.w || 1024) + '" height="' + (+g.h || 1024) + '">';
@@ -193,37 +172,6 @@
       const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'slate-' + (g.seed || Date.now()) + '.' + ext; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); toast('Gambar diunduh');
     } catch (e) { toast('Tekan lama gambar untuk menyimpan'); }
   }
-  async function genImage(text, redo) {
-    const el = bubble('a', '<div class="gph" style="--ar:1"></div><div class="think">Slate sedang melukis\u2026</div>'); el.classList.add('gm');
-    busy = true; document.body.classList.add('busy'); ac = new AbortController(); const sg = ac.signal; let g = null, err = '';
-    try {
-      let p, ratio;
-      if (redo) { p = redo.prompt; ratio = redo.ratio; }
-      else {
-        const pv = [...cur.m].reverse().find(x => x.r === 'a'), prev = pv && pv.g ? pv.g.prompt : '';
-        try {
-          const r = await fetch('/api/imgprompt', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: sg, body: JSON.stringify({ text, prev }) });
-          const j = r.ok ? await r.json() : null; if (j && j.prompt) { p = j.prompt; ratio = j.ratio; }
-        } catch (e) { if (e.name === 'AbortError') throw e; }
-        if (!p) p = text; // bila penyusun prompt gagal, pakai kalimat pengguna apa adanya
-      }
-      if (/^REFUSE\b/i.test(p)) throw new Error('Permintaan ini tidak bisa dibuat menjadi gambar. Coba deskripsi lain.');
-      if (!RATIOS[ratio]) ratio = guessRatio(text || p);
-      const wh = RATIOS[ratio], seed = Math.floor(Math.random() * 1e9);
-      el.querySelector('.gph').style.setProperty('--ar', wh[0] + '/' + wh[1]);
-      const { blob } = await fetchImg(p, wh, seed, sg);
-      const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
-      await gPut(id, blob);
-      g = { id, prompt: p, ratio, w: wh[0], h: wh[1], seed };
-    } catch (e) { if (e.name === 'AbortError') el.remove(); else err = e.message || 'Gagal membuat gambar'; }
-    busy = false; document.body.classList.remove('busy');
-    if (g && cur) { cur.m.push({ r: 'a', c: '(Slate membuat gambar dari prompt: ' + g.prompt + ')', g }); save(); gShow(el, g, true); msgs.scrollTop = msgs.scrollHeight; }
-    else if (err) { el.classList.remove('gm'); el.innerHTML = esc('Gagal: ' + err); }
-  }
-  msgs.addEventListener('click', e => { // ketuk gambar = tampil penuh
-    const im = e.target.closest('.gimg'); if (!im) return;
-    const lb = document.createElement('div'); lb.id = 'lb'; lb.innerHTML = '<img alt="" src="' + esc(im.src) + '">'; lb.onclick = () => lb.remove(); document.body.appendChild(lb);
-  });
   function regen() { if (busy || !cur) return; const l = cur.m.at(-1); if (l && l.r !== 'user') cur.m.pop(); msgs.lastElementChild?.remove(); save(); ask(); }
 
   function editLast() {
