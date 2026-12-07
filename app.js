@@ -166,8 +166,12 @@
     '<div class="skill-detail-top"><div class="skill-mark" id="skill-detail-icon" aria-hidden="true"></div><h2 class="skill-detail-title" id="skill-detail-title">SKILL</h2><button class="skill-detail-close" id="skill-detail-close" type="button" aria-label="Tutup">×</button></div>' +
     '<section class="skill-detail-section"><h3>ID — BAHASA INDONESIA</h3><p id="skill-detail-id"></p></section>' +
     '<section class="skill-detail-section"><h3>EN — ENGLISH</h3><p id="skill-detail-en"></p></section></section></div>');
-  $('#skill-detail-close').onclick = closeSkillDetail;
-  $('#skill-detail-layer').addEventListener('click', e => { if (e.target.id === 'skill-detail-layer') closeSkillDetail(); });
+  // Pasang listener pada elemen di dalam skillLayer sebelum layer dimasukkan ke DOM.
+  // Selector global ($) belum dapat menemukan elemen-elemen ini pada tahap ini.
+  const skillDetailClose = skillLayer.querySelector('#skill-detail-close');
+  const skillDetailLayer = skillLayer.querySelector('#skill-detail-layer');
+  skillDetailClose.onclick = closeSkillDetail;
+  skillDetailLayer.addEventListener('click', e => { if (e.target === skillDetailLayer) closeSkillDetail(); });
   document.body.appendChild(skillLayer);
   const skillIcons = {
     shield:'<path d="M12 3 20 6v5c0 5-3.4 8.2-8 10-4.6-1.8-8-5-8-10V6l8-3Z"/><path d="m8.5 12 2.2 2.2 4.8-5"/>',
