@@ -1,11 +1,6 @@
-const assert=require('node:assert/strict');
-const {BASE,SKILLS,pick}=require('../lib/skills');
-assert.match(BASE,/coding assistant/i);
-assert.equal(SKILLS.length,5);
-assert.equal(pick('kode','Buat fungsi JavaScript').id,'kode');
-assert.equal(pick('kode','Debug error TypeError').id,'debug');
-assert.equal(pick('kode','Review kode dan cari bug').id,'review');
-assert.equal(pick('kode','Buat schema PostgreSQL').id,'database');
-assert.equal(pick('kode','Audit keamanan aplikasi dari XSS').id,'keamanan');
-assert.equal(pick('chat','Jelaskan resep makanan').id,'kode');
-console.log('Coding-only skill tests passed.');
+const assert = require('node:assert/strict');
+const { BASE, SKILLS, pick } = require('../lib/skills');
+assert.match(BASE, /assistant yang berfokus pada pemrograman/i);
+assert.deepEqual(SKILLS, []);
+assert.deepEqual(pick(), { id: 'default', temp: 0.2, effort: 'medium', max: 4000, text: '' });
+console.log('Empty skill registry tests passed.');
