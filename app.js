@@ -244,7 +244,7 @@
   $('#hbtn').onclick = () => nav(true); $('#sbc').onclick = $('#scrim').onclick = () => nav(false);
   $('#hq').oninput = list;
   $('#exs').onclick = e => { const c = e.target.closest('.chip'); if (c) send(c.textContent); };
-  document.addEventListener('click', e => { if (!e.target.closest('.mw')) $('#mm').classList.remove('on'); const c = e.target.closest('[data-cp]'); if (c) copy(c.parentElement.querySelector('code').textContent); });
+  document.addEventListener('click', e => { const c = e.target.closest('[data-cp]'); if (c) copy(c.parentElement.querySelector('code').textContent); });
   // ===== Liquid Glass: pembiasan SVG (feDisplacementMap) + backdrop-filter =====
   // Chromium/WebView menampilkan pembiasan penuh; browser lain memakai kaca buram (fallback CSS).
   const LQ = (function () {
