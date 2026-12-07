@@ -161,6 +161,13 @@
     '<div class="skills-tools"><input class="skills-search" id="skills-search" placeholder="Cari skill atau fungsi..." autocomplete="off"><button class="skills-bulk" id="skills-enable-results">Aktifkan hasil</button><button class="skills-bulk" id="skills-disable-all">Matikan semua</button></div>' +
     '<div class="skills-list" id="skills-list"><div class="skills-empty">Memuat katalog skill…</div></div>' +
     '<div class="skills-foot"><span id="skills-footnote">0 skill aktif</span><button id="skills-load-more" type="button">Tampilkan lebih banyak</button></div></div>';
+  skillLayer.querySelector('.skills-panel').insertAdjacentHTML('beforeend',
+    '<div class="skill-detail-layer" id="skill-detail-layer" aria-hidden="true"><section class="skill-detail-panel" role="dialog" aria-modal="true" aria-labelledby="skill-detail-title">' +
+    '<div class="skill-detail-top"><div class="skill-mark" id="skill-detail-icon" aria-hidden="true"></div><h2 class="skill-detail-title" id="skill-detail-title">SKILL</h2><button class="skill-detail-close" id="skill-detail-close" type="button" aria-label="Tutup">×</button></div>' +
+    '<section class="skill-detail-section"><h3>ID — BAHASA INDONESIA</h3><p id="skill-detail-id"></p></section>' +
+    '<section class="skill-detail-section"><h3>EN — ENGLISH</h3><p id="skill-detail-en"></p></section></section></div>');
+  $('#skill-detail-close').onclick = closeSkillDetail;
+  $('#skill-detail-layer').addEventListener('click', e => { if (e.target.id === 'skill-detail-layer') closeSkillDetail(); });
   document.body.appendChild(skillLayer);
   const skillIcons = {
     shield:'<path d="M12 3 20 6v5c0 5-3.4 8.2-8 10-4.6-1.8-8-5-8-10V6l8-3Z"/><path d="m8.5 12 2.2 2.2 4.8-5"/>',
@@ -177,6 +184,23 @@
   const skillEsc = s => esc(String(s || ''));
   const saveSkills = () => { try { localStorage.setItem(SKILL_KEY, JSON.stringify(enabledSkills)); } catch (_) { toast('Tidak bisa menyimpan pengaturan skill'); } };
   const skillStats = () => { $('#skills-active').textContent = enabledSkills.length; $('#skills-total').textContent = skillCatalog.length || '—'; };
+  function openSkillDetail(s) {
+    const layer = $('#skill-detail-layer');
+    $('#skill-detail-title').textContent = s.label || 'SKILL';
+    $('#skill-detail-id').textContent = s.description_id || s.description || 'DESKRIPSI BELUM TERSEDIA.';
+    $('#skill-detail-en').textContent = s.description_en || 'DESCRIPTION NOT AVAILABLE.';
+    const mark = $('#skill-detail-icon');
+    mark.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' + (skillIcons[s.icon] || skillIcons.code) + '</svg>';
+    layer.classList.add('open');
+    layer.setAttribute('aria-hidden', 'false');
+    $('#skill-detail-close').focus();
+  }
+  function closeSkillDetail() {
+    const layer = $('#skill-detail-layer');
+    if (!layer) return;
+    layer.classList.remove('open');
+    layer.setAttribute('aria-hidden', 'true');
+  }
   function drawSkills() {
     const list = $('#skills-list'), qv = ($('#skills-search').value || '').trim().toLowerCase();
     const matches = skillCatalog.filter(s => !qv || [s.label, s.description].join(' ').toLowerCase().includes(qv));
@@ -186,6 +210,14 @@
     shown.forEach(s => {
       const on = enabledSkills.includes(s.id), card = document.createElement('article');
       card.className = 'skill-card' + (on ? ' on' : '');
+      card.tabIndex = 0;
+      card.setAttribute('role', 'button');
+      card.setAttribute('aria-label', 'Lihat detail ' + (s.label || 'skill'));
+      card.addEventListener('click', () => openSkillDetail(s));
+      card.addEventListener('keydown', e => {
+        if (e.target.closest('.skill-toggle')) return;
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openSkillDetail(s); }
+      });
       const mark = document.createElement('span'); mark.className = 'skill-mark';
       const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
       svg.setAttribute('viewBox','0 0 24 24'); svg.setAttribute('fill','none'); svg.setAttribute('stroke','currentColor');
@@ -196,7 +228,7 @@
       const desc = document.createElement('small'); desc.className = 'skill-description'; desc.textContent = s.description || 'Kemampuan tambahan untuk membantu tugas pengembangan.';
       info.append(name, desc);
       const toggle = document.createElement('button'); toggle.className = 'skill-toggle'; toggle.type = 'button'; toggle.textContent = on ? 'ON' : 'OFF'; toggle.setAttribute('aria-pressed', String(on));
-      toggle.onclick = () => {
+      toggle.onclick = e => { e.stopPropagation();
         if (enabledSkills.includes(s.id)) enabledSkills = enabledSkills.filter(x => x !== s.id);
         else { if (enabledSkills.length >= 80) return toast('Maksimal 80 skill aktif. Matikan skill lain terlebih dahulu.'); enabledSkills.push(s.id); }
         saveSkills(); drawSkills();
@@ -233,7 +265,7 @@
     for (const s of matches) { if (!enabledSkills.includes(s.id) && enabledSkills.length < 80) enabledSkills.push(s.id); }
     saveSkills(); drawSkills(); toast('Skill hasil pencarian diaktifkan (maks. 80)');
   };
-  addEventListener('keydown', e => { if (e.key === 'Escape' && skillLayer.classList.contains('open')) closeSkills(); });
+  addEventListener('keydown', e => { if (e.key === 'Escape' && $('#skill-detail-layer').classList.contains('open')) closeSkillDetail(); else if (e.key === 'Escape' && skillLayer.classList.contains('open')) closeSkills(); });
 
   const OLD_IMG = 'https://image.pollinations.ai/prompt/'; // riwayat lama (sebelum perbaikan)
   const safeG = g => g && typeof g.prompt === 'string' && ((typeof g.id === 'string' && /^[a-z0-9]{6,40}$/.test(g.id)) || (typeof g.url === 'string' && g.url.indexOf(OLD_IMG) === 0)) ? g : null;
