@@ -146,7 +146,7 @@
   }
 
 
-  // ===== Skills Manager: opt-in, saved per browser, validated again by the server =====
+  // ===== Skills Manager: opt-in skill controls =====
   const SKILL_KEY = 'slate:skills-enabled:v1';
   let enabledSkills = [];
   try { const v = JSON.parse(localStorage.getItem(SKILL_KEY) || '[]'); enabledSkills = Array.isArray(v) ? [...new Set(v.filter(x => typeof x === 'string'))].slice(0, 80) : []; } catch (_) {}
@@ -156,29 +156,45 @@
   skillLayer.id = 'skills-layer';
   skillLayer.setAttribute('aria-label', 'Skills Manager');
   skillLayer.innerHTML = '<div class="skills-panel" role="dialog" aria-modal="true" aria-labelledby="skills-title">' +
-    '<div class="skills-head"><div class="sh-copy"><h2 id="skills-title">Skills Manager</h2><p>Kelola kemampuan tambahan Slate. Semua skill baru dimulai dalam keadaan OFF.</p></div><button class="ic" id="skills-close" aria-label="Tutup">×</button></div>' +
+    '<div class="skills-head"><div class="sh-copy"><h2 id="skills-title">Skills Manager</h2></div><button class="ic" id="skills-close" aria-label="Tutup">×</button></div>' +
     '<div class="skills-stats"><div class="skills-stat"><b id="skills-total">—</b><small>Total skill</small></div><div class="skills-stat"><b id="skills-active">0</b><small>Aktif</small></div><div class="skills-stat"><b>80</b><small>Batas per chat</small></div></div>' +
-    '<div class="skills-tools"><input class="skills-search" id="skills-search" placeholder="Cari skill, repository, atau kategori…" autocomplete="off"><button class="skills-bulk" id="skills-enable-results">Aktifkan hasil</button><button class="skills-bulk" id="skills-disable-all">Matikan semua</button></div>' +
+    '<div class="skills-tools"><input class="skills-search" id="skills-search" placeholder="Cari skill atau fungsi..." autocomplete="off"><button class="skills-bulk" id="skills-enable-results">Aktifkan hasil</button><button class="skills-bulk" id="skills-disable-all">Matikan semua</button></div>' +
     '<div class="skills-list" id="skills-list"><div class="skills-empty">Memuat katalog skill…</div></div>' +
-    '<div class="skills-foot"><span id="skills-footnote">Status disimpan di perangkat ini.</span><button id="skills-load-more" type="button">Tampilkan lebih banyak</button></div></div>';
+    '<div class="skills-foot"><span id="skills-footnote">0 skill aktif</span><button id="skills-load-more" type="button">Tampilkan lebih banyak</button></div></div>';
   document.body.appendChild(skillLayer);
+  const skillIcons = {
+    shield:'<path d="M12 3 20 6v5c0 5-3.4 8.2-8 10-4.6-1.8-8-5-8-10V6l8-3Z"/><path d="m8.5 12 2.2 2.2 4.8-5"/>',
+    test:'<path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.8 3h10.4a2 2 0 0 0 1.8-3l-5-9V3"/><path d="M8 15h8"/>',
+    palette:'<path d="M12 3a9 9 0 1 0 0 18h1a2 2 0 0 0 1.6-3.2 1.8 1.8 0 0 1 1.4-2.8H18a3 3 0 0 0 3-3c0-5-4-9-9-9Z"/><path d="M7.5 10h.01M10 7.5h.01M14 7.5h.01M16.5 10h.01"/>',
+    pen:'<path d="m4 20 4.5-1 10.8-10.8a2.1 2.1 0 0 0-3-3L5.5 16 4 20Z"/><path d="m14.8 6.2 3 3"/>',
+    cloud:'<path d="M7 18h10a4 4 0 0 0 .5-8A6 6 0 0 0 6 9a4.5 4.5 0 0 0 1 9Z"/><path d="m9 13 3-3 3 3M12 10v7"/>',
+    database:'<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>',
+    gauge:'<path d="M4 19a9 9 0 1 1 16 0"/><path d="m12 13 4-4M7 19h10"/>',
+    scan:'<path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><path d="M7 12h10"/>',
+    git:'<circle cx="7" cy="6" r="2"/><circle cx="17" cy="18" r="2"/><circle cx="17" cy="6" r="2"/><path d="M7 8v8a2 2 0 0 0 2 2h6M17 8v8"/>',
+    code:'<path d="m8 8-4 4 4 4M16 8l4 4-4 4M14 5l-4 14"/>'
+  };
   const skillEsc = s => esc(String(s || ''));
-  const saveSkills = () => { try { localStorage.setItem(SKILL_KEY, JSON.stringify(enabledSkills)); } catch (_) { toast('Tidak bisa menyimpan preferensi skill di perangkat ini'); } };
+  const saveSkills = () => { try { localStorage.setItem(SKILL_KEY, JSON.stringify(enabledSkills)); } catch (_) { toast('Tidak bisa menyimpan pengaturan skill'); } };
   const skillStats = () => { $('#skills-active').textContent = enabledSkills.length; $('#skills-total').textContent = skillCatalog.length || '—'; };
   function drawSkills() {
     const list = $('#skills-list'), qv = ($('#skills-search').value || '').trim().toLowerCase();
-    const matches = skillCatalog.filter(s => !qv || [s.name, s.description, s.repo, s.path].join(' ').toLowerCase().includes(qv));
+    const matches = skillCatalog.filter(s => !qv || [s.label, s.description].join(' ').toLowerCase().includes(qv));
     const shown = matches.slice(0, skillShown);
     list.innerHTML = '';
     if (!shown.length) list.innerHTML = '<div class="skills-empty">Tidak ada skill yang cocok dengan pencarian.</div>';
     shown.forEach(s => {
       const on = enabledSkills.includes(s.id), card = document.createElement('article');
       card.className = 'skill-card' + (on ? ' on' : '');
-      const mark = document.createElement('span'); mark.className = 'skill-mark'; mark.textContent = String(s.name || 'S').slice(0, 2).toUpperCase();
+      const mark = document.createElement('span'); mark.className = 'skill-mark';
+      const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
+      svg.setAttribute('viewBox','0 0 24 24'); svg.setAttribute('fill','none'); svg.setAttribute('stroke','currentColor');
+      svg.setAttribute('stroke-width','1.7'); svg.setAttribute('stroke-linecap','round'); svg.setAttribute('stroke-linejoin','round');
+      svg.innerHTML = skillIcons[s.icon] || skillIcons.code; mark.append(svg);
       const info = document.createElement('div'); info.className = 'skill-info';
-      const name = document.createElement('b'); name.textContent = s.name || s.id;
-      const meta = document.createElement('small'); meta.textContent = s.repo || 'Skill bawaan Slate';
-      info.append(name, meta);
+      const name = document.createElement('b'); name.textContent = s.label || 'Skill';
+      const desc = document.createElement('small'); desc.className = 'skill-description'; desc.textContent = s.description || 'Kemampuan tambahan untuk membantu tugas pengembangan.';
+      info.append(name, desc);
       const toggle = document.createElement('button'); toggle.className = 'skill-toggle'; toggle.type = 'button'; toggle.textContent = on ? 'ON' : 'OFF'; toggle.setAttribute('aria-pressed', String(on));
       toggle.onclick = () => {
         if (enabledSkills.includes(s.id)) enabledSkills = enabledSkills.filter(x => x !== s.id);
@@ -186,11 +202,10 @@
         saveSkills(); drawSkills();
       };
       card.append(mark, info, toggle);
-      if (s.url) { const link = document.createElement('a'); link.href = s.url; link.target = '_blank'; link.rel = 'noopener noreferrer'; link.textContent = '↗'; link.title = 'Buka repository'; link.style.cssText = 'color:var(--mute);font-size:16px;text-decoration:none;padding:4px'; card.append(link); }
       list.append(card);
     });
     $('#skills-load-more').style.visibility = matches.length > shown.length ? 'visible' : 'hidden';
-    $('#skills-footnote').textContent = enabledSkills.length + ' skill aktif · preferensi tersimpan di browser ini';
+    $('#skills-footnote').textContent = enabledSkills.length + ' skill aktif';
     skillStats();
   }
   async function openSkills() {
@@ -214,7 +229,7 @@
   $('#skills-disable-all').onclick = () => { enabledSkills = []; saveSkills(); drawSkills(); toast('Semua skill dinonaktifkan'); };
   $('#skills-enable-results').onclick = () => {
     const qv = ($('#skills-search').value || '').trim().toLowerCase();
-    const matches = skillCatalog.filter(s => !qv || [s.name, s.description, s.repo, s.path].join(' ').toLowerCase().includes(qv));
+    const matches = skillCatalog.filter(s => !qv || [s.label, s.description].join(' ').toLowerCase().includes(qv));
     for (const s of matches) { if (!enabledSkills.includes(s.id) && enabledSkills.length < 80) enabledSkills.push(s.id); }
     saveSkills(); drawSkills(); toast('Skill hasil pencarian diaktifkan (maks. 80)');
   };
