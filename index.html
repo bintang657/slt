@@ -196,13 +196,13 @@ header{padding:8px 12px 6px}header h1{text-align:center}
   .gph{background-position:0 0}
 }
 
-/* ===== Skills Manager · liquid glass panel ===== */
+/* ===== Skills Manager · refined liquid glass panel ===== */
 .skills-layer{position:fixed;inset:0;z-index:70;display:none;align-items:center;justify-content:center;padding:14px;background:rgba(0,0,0,.72);-webkit-backdrop-filter:blur(18px) saturate(1.35);backdrop-filter:blur(18px) saturate(1.35)}
 .skills-layer.open{display:flex}
 .skills-panel{position:relative;display:flex;flex-direction:column;width:min(980px,100%);height:min(820px,calc(100dvh - 28px));min-height:0;overflow:hidden;border-radius:30px;border:1px solid rgba(255,255,255,.2);background:linear-gradient(145deg,rgba(255,255,255,.17),rgba(255,255,255,.045) 44%,rgba(255,255,255,.09)),rgba(13,14,26,.88);box-shadow:var(--rim),0 28px 90px rgba(0,0,0,.8);-webkit-backdrop-filter:blur(26px) saturate(1.5);backdrop-filter:blur(26px) saturate(1.5)}
-.skills-head{display:flex;align-items:center;gap:14px;padding:22px 24px 16px;border-bottom:1px solid rgba(255,255,255,.1)}
-.skills-head .sh-copy{min-width:0;flex:1}.skills-head h2{font:600 20px Sora,Onest,sans-serif;letter-spacing:-.04em}.skills-head p{font-size:12.5px;color:var(--mute);margin-top:5px;line-height:1.5}
-.skills-head .ic{width:40px;height:40px}
+.skills-head{display:flex;align-items:center;gap:14px;padding:26px 24px 20px;border-bottom:1px solid rgba(255,255,255,.1)}
+.skills-head .sh-copy{min-width:0;flex:1}.skills-head h2{font:700 clamp(30px,5vw,40px) Sora,Onest,sans-serif;letter-spacing:-.055em;line-height:1.1}
+.skills-head .ic{width:44px;height:44px;flex:none}
 .skills-stats{display:flex;gap:9px;padding:14px 24px 4px;flex-wrap:wrap}
 .skills-stat{padding:9px 13px;border:1px solid rgba(255,255,255,.12);border-radius:15px;background:rgba(255,255,255,.055);min-width:94px}
 .skills-stat b{display:block;font:600 18px Sora,sans-serif}.skills-stat small{font-size:10.5px;color:var(--mute)}
@@ -214,14 +214,15 @@ header{padding:8px 12px 6px}header h1{text-align:center}
 .skill-card{display:flex;align-items:center;gap:12px;min-width:0;padding:13px 14px;border-radius:18px;border:1px solid rgba(255,255,255,.12);background:linear-gradient(145deg,rgba(255,255,255,.09),rgba(255,255,255,.025));transition:background .2s,border-color .2s,transform .2s}
 .skill-card:hover{background:linear-gradient(145deg,rgba(255,255,255,.15),rgba(255,255,255,.05));border-color:rgba(255,255,255,.25);transform:translateY(-1px)}
 .skill-card.on{border-color:rgba(255,255,255,.38);background:linear-gradient(145deg,rgba(255,255,255,.2),rgba(255,255,255,.07))}
-.skill-mark{width:36px;height:36px;flex:none;border-radius:12px;display:grid;place-items:center;background:rgba(255,255,255,.12);color:#fff;font:600 12px Sora,sans-serif}
-.skill-info{min-width:0;flex:1}.skill-info b{display:block;font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.skill-info small{display:block;color:var(--mute);font-size:10.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:4px}
+.skill-mark{width:40px;height:40px;flex:none;border-radius:13px;display:grid;place-items:center;background:rgba(255,255,255,.12);color:#fff}
+.skill-mark svg{width:21px;height:21px}
+.skill-info{min-width:0;flex:1}.skill-info b{display:block;font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.skill-info .skill-description{display:-webkit-box;color:var(--mute);font-size:11px;line-height:1.4;margin-top:5px;white-space:normal;overflow:hidden;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .skill-toggle{flex:none;border:1px solid rgba(255,255,255,.2);border-radius:999px;padding:7px 11px;background:rgba(0,0,0,.2);color:var(--mute);font:600 10px Onest,sans-serif;cursor:pointer;min-width:48px}
 .skill-card.on .skill-toggle{background:rgba(255,255,255,.92);color:#10111b;border-color:#fff}
 .skills-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 24px;border-top:1px solid rgba(255,255,255,.1);font-size:11px;color:var(--mute)}
 .skills-foot button{border:0;background:none;color:#fff;text-decoration:underline;text-underline-offset:3px;cursor:pointer;font:inherit}
 .skills-empty{grid-column:1/-1;text-align:center;padding:36px 12px;color:var(--mute);font-size:13px}
-@media(max-width:650px){.skills-layer{padding:0}.skills-panel{height:100dvh;border-radius:0;border:0}.skills-head{padding:18px 16px 14px}.skills-stats{padding:12px 16px 2px}.skills-tools{padding:10px 16px;flex-wrap:wrap}.skills-search{flex-basis:100%}.skills-list{padding:4px 16px 16px;grid-template-columns:1fr}.skills-foot{padding:12px 16px}}
+@media(max-width:650px){.skills-layer{padding:0}.skills-panel{height:100dvh;border-radius:0;border:0}.skills-head{padding:24px 16px 18px}.skills-head h2{font-size:34px}.skills-stats{padding:12px 16px 2px}.skills-tools{padding:10px 16px;flex-wrap:wrap}.skills-search{flex-basis:100%}.skills-list{padding:4px 16px 16px;grid-template-columns:1fr}.skills-foot{padding:12px 16px}}
 </style></head><body>
 <div class="bg"></div><div id="drop">Lepaskan file di sini untuk dilampirkan</div>
 <div id="app">
