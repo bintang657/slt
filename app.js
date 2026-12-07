@@ -5,7 +5,7 @@
   const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
   const q = $('#q'), msgs = $('#msgs'), view = $('#view');
   const KEY = 'slate:v2';
-  let chats = [], cur = null, mode = 'chat', style = '', ac = null, busy = false;
+  let chats = [], cur = null, mode = 'kode', style = '', ac = null, busy = false;
   try { chats = JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (e) { chats = []; }
   // buang entri rusak/kosong agar satu data korup tidak mematikan seluruh aplikasi saat dibuka
   chats = (Array.isArray(chats) ? chats : []).filter(c => c && c.id != null && typeof c.t === 'string' && Array.isArray(c.m))
@@ -45,19 +45,17 @@
     chat: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>'
   };
   const greet = () => { const h = new Date().getHours(); return 'Selamat ' + (h < 11 ? 'pagi' : h < 15 ? 'siang' : h < 18 ? 'sore' : 'malam') + ', aku Slate'; };
-  const EXG = ['Kucing astronot berjalan di bulan, gaya kartun 3D', 'Pemandangan gunung saat matahari terbit, fotorealistis', 'Logo kedai kopi minimalis warna hijau tua'];
-  const EX = ['Jelaskan blockchain dengan sederhana', 'Buatkan jadwal belajar 1 minggu', 'Beri 5 tips fokus kerja'];
+  const EX = ['Debug error JavaScript berikut', 'Review kode dan cari potensi bug', 'Buat struktur proyek Node.js'];
 
   function bubble(role, html) { const d = document.createElement('div'); d.className = 'm ' + (role === 'user' ? 'u' : 'a'); d.innerHTML = html; msgs.appendChild(d); msgs.scrollTop = msgs.scrollHeight; FX.bubble(d, role); return d; }
   function actions(el, text, last) {
     el.querySelector('.acts')?.remove();
     const a = document.createElement('div'); a.className = 'acts';
-    a.innerHTML = '<button data-a="copy" aria-label="Salin">' + SV.copy + '</button><button data-a="spk" aria-label="Bacakan">' + SV.spk + '</button>' +
+    a.innerHTML = '<button data-a="copy" aria-label="Salin">' + SV.copy + '</button>' +
       (last ? '<button class="rg" data-last data-a="rg" aria-label="Ulangi">' + SV.rg + '</button><button data-last data-a="Lanjutkan">Lanjutkan</button><button data-last data-a="Lebih singkat">Lebih singkat</button><button data-last data-a="Beri contoh">Beri contoh</button><button data-last data-a="edit">Edit pesan</button><button data-last data-a="share">Bagikan</button>' : '');
     a.onclick = e => {
       const b = e.target.closest('button'); if (!b) return; const k = b.dataset.a;
       if (k === 'copy') copy(text);
-      else if (k === 'spk') { if (!window.speechSynthesis) return toast('Pembaca suara tidak didukung di perangkat ini'); speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(OUT.strip(text).replace(/[*`#]/g, '')); u.lang = 'id-ID'; speechSynthesis.speak(u); }
       else if (k === 'dl') dl(el.__g);
       else if (k === 'rg') regen();
       else if (k === 'edit') editLast();
@@ -72,7 +70,7 @@
     $('#ttl').textContent = cur ? cur.t : '';
     if (!m.length) {
       msgs.innerHTML = '<div class="empty"><div class="eh"><div class="logo"><img src="assets/icon.png?v=8" alt="" class="lg"></div><b class="hi">' + greet() + '</b></div></div>';
-      $('#exs').innerHTML = (mode === 'chat' ? EX : mode === 'gambar' ? EXG : []).map(t => '<button class="chip">' + t + '</button>').join('');
+      $('#exs').innerHTML = EX.map(t => '<button class="chip">' + t + '</button>').join('');
       FX.empty();
     } else {
       $('#exs').innerHTML = '';
@@ -144,7 +142,7 @@
     if (!cur.m.length) view.classList.remove('fresh');
     msgs.querySelector('.empty')?.remove(); $('#exs').innerHTML = ''; $('#ttl').textContent = cur.t;
     $$('.acts [data-last]').forEach(b => b.remove());
-    const um = { r: 'user', c: text }; if (files.length) um.f = files; cur.m.push(um); save(); bubble('user', ATT.fl(files) + esc(text)); q.value = ''; q.style.height = ''; FX.send(); list(); (!files.length && (mode === 'gambar' || (mode === 'chat' && wantsImage(text))) ? genImage(text) : ask());
+    const um = { r: 'user', c: text }; if (files.length) um.f = files; cur.m.push(um); save(); bubble('user', ATT.fl(files) + esc(text)); q.value = ''; q.style.height = ''; FX.send(); list(); ask();
   }
 
   // ===== Pembuat gambar: prompt disusun setia oleh server (Groq), gambar dibuat server lewat /api/image (tanpa FLUX) =====
@@ -226,7 +224,7 @@
     const im = e.target.closest('.gimg'); if (!im) return;
     const lb = document.createElement('div'); lb.id = 'lb'; lb.innerHTML = '<img alt="" src="' + esc(im.src) + '">'; lb.onclick = () => lb.remove(); document.body.appendChild(lb);
   });
-  function regen() { if (busy || !cur) return; const l = cur.m.at(-1), g = l && l.g; if (l.r !== 'user') cur.m.pop(); msgs.lastElementChild?.remove(); save(); g ? genImage('', g) : ask(); }
+  function regen() { if (busy || !cur) return; const l = cur.m.at(-1); if (l && l.r !== 'user') cur.m.pop(); msgs.lastElementChild?.remove(); save(); ask(); }
 
   function editLast() {
     if (busy || !cur) return;
@@ -246,20 +244,7 @@
   $('#hbtn').onclick = () => nav(true); $('#sbc').onclick = $('#scrim').onclick = () => nav(false);
   $('#hq').oninput = list;
   $('#exs').onclick = e => { const c = e.target.closest('.chip'); if (c) send(c.textContent); };
-  $('#opts').onclick = e => { const c = e.target.closest('.chip'); if (!c) return; const on = c.classList.contains('on'); $$('#opts .chip').forEach(x => x.classList.remove('on')); if (!on) c.classList.add('on'); style = on ? '' : c.textContent; };
-  $('#mode').onclick = e => { e.stopPropagation(); const o = $('#mm').classList.toggle('on'); $('#mode').setAttribute('aria-expanded', o); };
-  $('#mm').onclick = e => { const b = e.target.closest('.mi'); if (!b) return; $$('.mi').forEach(x => x.classList.remove('on')); b.classList.add('on'); mode = b.dataset.id; $('#mn').textContent = b.textContent; q.placeholder = mode === 'gambar' ? 'Deskripsikan gambar yang ingin dibuat\u2026' : 'Tulis pesan atau lampirkan file\u2026'; $('#mm').classList.remove('on'); if (!cur || !cur.m.length) render(); };
   document.addEventListener('click', e => { if (!e.target.closest('.mw')) $('#mm').classList.remove('on'); const c = e.target.closest('[data-cp]'); if (c) copy(c.parentElement.querySelector('code').textContent); });
-  const SR = window.SpeechRecognition || window.webkitSpeechRecognition; let rec = null;
-  $('#mic').onclick = () => {
-    if (!SR) return toast('Mikrofon tidak didukung di perangkat ini');
-    if (rec) { rec.stop(); return; }
-    rec = new SR(); rec.lang = 'id-ID'; rec.interimResults = true; $('#mic').classList.add('rec');
-    rec.onresult = e => { q.value = [...e.results].map(r => r[0].transcript).join(''); q.oninput(); };
-    const done = () => { $('#mic').classList.remove('rec'); rec = null; };
-    rec.onend = done; rec.onerror = e => { toast(e && e.error === 'not-allowed' ? 'Izin mikrofon ditolak' : e && e.error === 'no-speech' ? 'Tidak ada suara terdengar' : 'Mikrofon tidak bisa dipakai'); done(); };
-    rec.start();
-  };
   // ===== Liquid Glass: pembiasan SVG (feDisplacementMap) + backdrop-filter =====
   // Chromium/WebView menampilkan pembiasan penuh; browser lain memakai kaca buram (fallback CSS).
   const LQ = (function () {
