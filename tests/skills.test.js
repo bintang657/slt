@@ -1,0 +1,12 @@
+const assert = require('node:assert/strict');
+const { SKILLS, pick } = require('../lib/skills');
+const ids = new Set(SKILLS.map(s => s.id));
+assert.equal(SKILLS.length, 39, 'expected 39 skill profiles');
+for (const id of ['chat','tulis','ringkas','terjemah','kode','ide','belajar','konten','matematika','surat','gambar','curhat','kesehatan','hukum','keuangan','rencana','keputusan','excel','sql','karier','bisnis','masak','presentasi','cekfakta','kuis','perjalanan','seo','review','riset','data','keamanan','video','produk','frontend-design','impeccable','taste','uiux','hue','avoid-ai-design']) assert.ok(ids.has(id), `missing ${id}`);
+assert.equal(pick('riset','Riset pasar aplikasi pendidikan').id,'riset');
+assert.equal(pick('data','Analisis dataset CSV').id,'data');
+assert.equal(pick('keamanan','Audit keamanan aplikasi').id,'keamanan');
+assert.equal(pick('video','Buat video animasi dengan Remotion').id,'video');
+assert.equal(pick('produk','Susun PRD dan user journey').id,'produk');
+assert.equal(pick('chat','Audit UI ini agar tidak terlihat AI generated').id,'avoid-ai-design');
+console.log('Skill tests passed: 39 profiles, specialist modes, and anti-AI routing.');
