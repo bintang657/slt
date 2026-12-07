@@ -36,7 +36,7 @@ button{color:inherit}
 /* kilau: cahaya mengikuti pointer (--px/--py/--hv) + sapuan berkala (--sh), semua digerakkan GSAP */
 #nav::after,.cbox::after,.pbox::after,.m::after,#exs .chip::after,#hbtn::after,#clr::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:linear-gradient(158deg,rgba(255,255,255,.17),rgba(255,255,255,0) 36%),radial-gradient(190px circle at var(--px,50%) var(--py,0%),rgba(255,255,255,calc(var(--hv,0)*.34)),rgba(255,255,255,0) 70%),linear-gradient(105deg,rgba(255,255,255,0) calc(var(--sh,-40%) - 15%),rgba(255,255,255,.36) var(--sh,-40%),rgba(255,255,255,0) calc(var(--sh,-40%) + 15%))}
 /* tepi spekular statis */
-#nav::before,.cbox::before,.m::before,#hbtn::before,#clr::before,#exs .chip::before,#toast::before,#mm::before{content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;pointer-events:none;background:linear-gradient(135deg,rgba(255,255,255,.9),rgba(255,255,255,.08) 30%,rgba(255,255,255,.04) 62%,rgba(255,255,255,.55));-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
+#nav::before,.cbox::before,.m::before,#hbtn::before,#clr::before,#exs .chip::before,#toast::before{content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;pointer-events:none;background:linear-gradient(135deg,rgba(255,255,255,.9),rgba(255,255,255,.08) 30%,rgba(255,255,255,.04) 62%,rgba(255,255,255,.55));-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
 #nav,.cbox,.m,#hbtn,#clr,#exs .chip{position:relative}
 /* ===== kontrol kecil ===== */
 .chip,.ic,.mode,.srch,.prof,#nc2,#hbtn,#clr{background:var(--ctl);border:0;box-shadow:var(--rim)}
@@ -146,15 +146,6 @@ body.busy #go::after{display:block}
 /* toast & palet */
 #toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);padding:11px 20px;border-radius:999px;font-size:13px;font-weight:600;pointer-events:none;z-index:30;visibility:hidden}
 #toast.on{visibility:visible}
-#pal{position:fixed;inset:0;z-index:20;display:grid;place-items:start center;padding:14vh 12px 0;background:rgba(4,5,22,.45);visibility:hidden}
-#pal.on{visibility:visible}
-.pbox{width:min(480px,100%);padding:10px;max-height:70vh;display:flex;flex-direction:column;border-radius:30px}
-#pq{border:0;outline:0;background:rgba(255,255,255,.12);box-shadow:inset 0 1px 2px rgba(0,0,0,.25);border-radius:18px;padding:14px 16px;font-size:15px;margin-bottom:8px}
-#pl{overflow:auto;display:grid;gap:2px}
-.pi{display:flex;align-items:center;gap:14px;padding:10px 12px;border:0;border-radius:16px;background:none;color:var(--ink);cursor:pointer;text-align:left;font:inherit}
-.pi .e{font-size:20px}.pi b{display:block;font-size:14px;font-weight:600}.pi small{color:var(--mute);font-size:12px}
-.pi.on,.pi:hover{background:rgba(255,255,255,.18)}
-
 /* ===== ponsel ===== */
 @media(max-width:760px){
 #app{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);padding:0;gap:0}
@@ -168,9 +159,6 @@ header{padding:8px 12px 6px}header h1{text-align:center}
 .m{max-width:94%}
 .bar{padding:0 10px max(10px,env(safe-area-inset-bottom))}
 .tb{padding:2px 8px 8px 10px;gap:2px;flex-wrap:wrap}
-.tb .opts{order:-1;flex:1 0 100%;padding:6px 2px 8px;margin:0}
-.tb .mw{margin-left:0;margin-right:auto}
-.tb .opts span{display:none}
 .chip{font-size:12px}
 .hi{font-size:27px;text-align:center}
 .eh{flex-direction:column;gap:14px}
@@ -180,7 +168,6 @@ header{padding:8px 12px 6px}header h1{text-align:center}
 #view.fresh #exs{order:1;flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:8px;margin:0;padding:0 10px 10px;max-width:none}
 #view.fresh .bar{order:2}
 #view.fresh #exs .chip{width:100%;text-align:left;border-radius:18px;padding:12px 16px;font-size:14px}
-#kb2 kbd{display:none}
 #toast{bottom:104px}}
 
 /* ===== lampiran file ===== */
