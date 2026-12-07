@@ -1,6 +1,5 @@
 // Vercel Serverless Function: kunci API hanya ada di server (Environment Variable).
 const { BASE, pick } = require('../lib/skills'); // skill per mode + deteksi otomatis di mode Chat
-const STYLES = { Singkat: 'Jawab sangat ringkas.', Detail: 'Jawab detail dan menyeluruh.', Santai: 'Jawab dengan gaya santai dan akrab.' };
 const hits = new Map(); // pembatas sederhana per IP (per instance server)
 
 // Aturan tambahan bila pengguna melampirkan file/gambar.
@@ -100,11 +99,10 @@ module.exports = async (req, res) => {
   const names = lastRaw && Array.isArray(lastRaw.files) ? lastRaw.files.map(f => f && clean(f.name)).filter(Boolean).join(' ') : '';
   const prevUsers = raw.filter(m => m.role === 'user').slice(0, -1).slice(-3).map(m => m.content.slice(0, 1500));
   const skill = pick(b.mode, lastRaw && (lastRaw.content + ' ' + names), prevUsers);
-  const styleText = typeof b.style === 'string' && Object.hasOwn(STYLES, b.style) ? STYLES[b.style] : ''; // hasOwn: kunci seperti "constructor" tidak lolos
   const lastA = [...raw].reverse().find(m => m.role === 'assistant');
   const useFile = WANTS_FILE.test((lastRaw ? lastRaw.content.slice(0, 3000) : '') + ' ' + names) || !!(lastA && lastA.content.includes('[[FILE:'));
   const useSearch = process.env.WEB_SEARCH !== 'off' && !images.length && !hasFiles && !SKIP_SEARCH.has(skill.id);
-  const system = `${BASE}\nHari ini ${today}.\n\n${skill.text}${styleText ? '\n\nGaya jawab: ' + styleText : ''}${hasFiles || images.length ? '\n\n' + FILE_RULES : ''}${useSearch ? '\n\n' + SEARCH_RULES : ''}${useFile ? '\n\n' + FILE_OUT : ''}`;
+  const system = `${BASE}\nHari ini ${today}.\n\n${skill.text}${hasFiles || images.length ? '\n\n' + FILE_RULES : ''}${useSearch ? '\n\n' + SEARCH_RULES : ''}${useFile ? '\n\n' + FILE_OUT : ''}`;
   const noSearchSys = system.replace(SEARCH_RULES, NO_SEARCH); // dipakai bila alat pencarian ditolak
   const textModel = process.env.GROQ_MODEL || 'openai/gpt-oss-20b';
   // Daftar model gambar: env > bawaan > hasil pencarian di akun Groq (hanya dicari bila yang pertama ditolak).
