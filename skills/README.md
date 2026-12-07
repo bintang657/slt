@@ -1,13 +1,5 @@
-# Slate Coding Core
+# Slate Skills
 
-Slate is a coding-focused AI assistant. The server selects one focused engineering skill per request:
+Registry skill sengaja dikosongkan untuk sementara.
 
-- Software engineering and implementation
-- Debugging and root-cause analysis
-- Code review and refactoring
-- Database engineering
-- Defensive application security
-
-Run checks with `npm test`.
-
-The chat UI retains conversation history, code/file attachments, code copying, and generated file exports. Image generation, general-purpose assistant modes, voice features, and non-coding skill profiles are not part of the product.
+Slate tetap memakai instruksi dasar coding di `lib/skills.js`. Skill tambahan dapat dimasukkan kembali setelah daftar skill ditentukan.
