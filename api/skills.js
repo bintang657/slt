@@ -3,11 +3,11 @@ const { SKILLS } = require('../lib/skills');
 const catalog = require('../skills/catalog.json');
 
 function repoFromSource(source) {
-  const m = String(source || '').match(/^https?:\\/\\/github\\.com\\/([^/]+\\/[^/]+)/i);
-  return m ? m[1].replace(/\\.git$/i, '') : '';
+  const m = String(source || '').match(/^https?:\/\/github\.com\/([^/]+\/[^/]+)/i);
+  return m ? m[1].replace(/\.git$/i, '') : '';
 }
 function urlFromSource(source) {
-  return /^https?:\\/\\/github\\.com\\//i.test(String(source || '')) ? String(source) : '';
+  return /^https?:\/\/github\.com\//i.test(String(source || '')) ? String(source) : '';
 }
 
 module.exports = (req, res) => {
