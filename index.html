@@ -222,6 +222,21 @@ header{padding:8px 12px 6px}header h1{text-align:center}
 .skills-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 24px;border-top:1px solid rgba(255,255,255,.1);font-size:11px;color:var(--mute)}
 .skills-foot button{border:0;background:none;color:#fff;text-decoration:underline;text-underline-offset:3px;cursor:pointer;font:inherit}
 .skills-empty{grid-column:1/-1;text-align:center;padding:36px 12px;color:var(--mute);font-size:13px}
+.skill-card{cursor:pointer}
+.skill-card:focus-visible{outline:2px solid rgba(255,255,255,.75);outline-offset:3px}
+.skill-info .skill-description{text-transform:uppercase;letter-spacing:.025em}
+.skill-detail-layer{position:absolute;inset:0;z-index:5;display:none;align-items:center;justify-content:center;padding:18px;background:rgba(3,4,10,.7);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
+.skill-detail-layer.open{display:flex}
+.skill-detail-panel{width:min(680px,100%);max-height:min(76dvh,680px);overflow:auto;border:1px solid rgba(255,255,255,.2);border-radius:26px;padding:22px;background:linear-gradient(145deg,rgba(255,255,255,.19),rgba(255,255,255,.055)),rgba(16,17,30,.97);box-shadow:0 24px 70px rgba(0,0,0,.6)}
+.skill-detail-top{display:flex;align-items:center;gap:12px;margin-bottom:18px}
+.skill-detail-top .skill-mark{width:46px;height:46px}
+.skill-detail-title{flex:1;min-width:0;font:700 23px Sora,Onest,sans-serif;letter-spacing:-.04em}
+.skill-detail-close{width:40px;height:40px;flex:none;border:1px solid rgba(255,255,255,.18);border-radius:50%;background:rgba(255,255,255,.1);color:#fff;font-size:22px;cursor:pointer}
+.skill-detail-section{padding:15px 0;border-top:1px solid rgba(255,255,255,.12)}
+.skill-detail-section h3{font:700 12px Sora,Onest,sans-serif;letter-spacing:.12em;color:rgba(255,255,255,.68);margin:0 0 10px}
+.skill-detail-section p{font:500 13px/1.75 Onest,sans-serif;letter-spacing:.035em;color:rgba(255,255,255,.91);margin:0;white-space:pre-wrap;overflow-wrap:anywhere;text-transform:uppercase}
+@media(max-width:650px){.skill-detail-layer{padding:12px}.skill-detail-panel{padding:18px;border-radius:22px;max-height:78dvh}.skill-detail-title{font-size:20px}}
+
 @media(max-width:650px){.skills-layer{padding:0}.skills-panel{height:100dvh;border-radius:0;border:0}.skills-head{padding:24px 16px 18px}.skills-head h2{font-size:34px}.skills-stats{padding:12px 16px 2px}.skills-tools{padding:10px 16px;flex-wrap:wrap}.skills-search{flex-basis:100%}.skills-list{padding:4px 16px 16px;grid-template-columns:1fr}.skills-foot{padding:12px 16px}}
 </style></head><body>
 <div class="bg"></div><div id="drop">Lepaskan file di sini untuk dilampirkan</div>
