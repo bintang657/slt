@@ -130,7 +130,10 @@ module.exports = async (req, res) => {
   const today = new Date().toLocaleDateString('id-ID', { dateStyle: 'full', timeZone: 'Asia/Jakarta' });
   const lastRaw = [...raw].reverse().find(m => m.role === 'user');
   const names = lastRaw && Array.isArray(lastRaw.files) ? lastRaw.files.map(f => f && clean(f.name)).filter(Boolean).join(' ') : '';
-  const enabledSkills = Array.isArray(b.enabledSkills) ? [...new Set(b.enabledSkills.filter(x => typeof x === 'string').slice(0, 80))] : [];\n  let skill = pick(lastRaw ? lastRaw.content : '', enabledSkills);\n  const externalSkill = await loadExternalSkill(lastRaw ? lastRaw.content : '', enabledSkills);\n  if (externalSkill) skill = externalSkill;
+  const enabledSkills = Array.isArray(b.enabledSkills) ? [...new Set(b.enabledSkills.filter(x => typeof x === 'string').slice(0, 80))] : [];
+  let skill = pick(lastRaw ? lastRaw.content : '', enabledSkills);
+  const externalSkill = await loadExternalSkill(lastRaw ? lastRaw.content : '', enabledSkills);
+  if (externalSkill) skill = externalSkill;
   const lastA = [...raw].reverse().find(m => m.role === 'assistant');
   const useFile = WANTS_FILE.test((lastRaw ? lastRaw.content.slice(0, 3000) : '') + ' ' + names) || !!(lastA && lastA.content.includes('[[FILE:'));
   const useSearch = process.env.WEB_SEARCH !== 'off' && !images.length && !hasFiles && !SKIP_SEARCH.has(skill.id);
