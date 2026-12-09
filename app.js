@@ -104,7 +104,7 @@
     const flush = () => { clearTimeout(tm); paint(); };
     try {
       const r = await fetch('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ac.signal,
-        body: JSON.stringify({ mode, messages: await ATT.pack(cur.m), enabledSkills }) });
+        body: JSON.stringify({ mode, messages: await ATT.pack(cur.m.slice(-20)), enabledSkills }) });
       if (!r.ok) { let e = ''; try { e = (await r.json()).error; } catch (_) {} throw new Error(e || 'Kode ' + r.status); }
       if (r.headers.get('x-slate-search') === '1') { const th = el.querySelector('.think'); if (th) th.textContent = 'Slate sedang mencari di web\u2026'; }
       const rd = r.body.getReader(), dc = new TextDecoder(); let buf = '';
@@ -260,7 +260,8 @@
   $('#skill-nav').onclick = openSkills;
   $('#skills-close').onclick = closeSkills;
   skillLayer.addEventListener('click', e => { if (e.target === skillLayer) closeSkills(); });
-  $('#skills-search').oninput = () => { skillShown = 80; drawSkills(); };
+  let skillT = 0;
+  $('#skills-search').oninput = () => { clearTimeout(skillT); skillT = setTimeout(() => { skillShown = 80; drawSkills(); }, 150); };
   $('#skills-load-more').onclick = () => { skillShown += 80; drawSkills(); };
   $('#skills-disable-all').onclick = () => { enabledSkills = []; saveSkills(); drawSkills(); toast('Semua skill dinonaktifkan'); };
   $('#skills-enable-results').onclick = () => {
@@ -327,7 +328,7 @@
     const NS = 'http://www.w3.org/2000/svg';
     const svg = document.createElementNS(NS, 'svg'); svg.setAttribute('width', '0'); svg.setAttribute('height', '0'); svg.setAttribute('aria-hidden', 'true'); svg.style.cssText = 'position:absolute;pointer-events:none';
     const defs = document.createElementNS(NS, 'defs'); svg.appendChild(defs); document.body.appendChild(svg);
-    const cache = new Map();
+    const cache = new Map(); let seq = 0; // key -> { id, n }; n = jumlah elemen yang memakai filter
     function mapURL(w, h, r, b) {
       const s = Math.min(1, 280 / Math.max(w, h)), cw = Math.max(2, Math.round(w * s)), ch = Math.max(2, Math.round(h * s));
       const rs = Math.min(r * s, Math.min(cw, ch) / 2), bs = Math.max(1, Math.min(b * s, Math.min(cw, ch) / 2));
@@ -345,25 +346,30 @@
       g.putImageData(im, 0, 0); return c.toDataURL();
     }
     function filterId(w, h, r) {
-      const key = w + 'x' + h + 'x' + r; if (cache.has(key)) return cache.get(key);
-      const id = 'lq' + cache.size, b = Math.min(18, Math.min(w, h) / 2 * .85), S = b * 1.9, u = mapURL(w, h, r, b);
+      const key = w + 'x' + h + 'x' + r, hit = cache.get(key); if (hit) return hit;
+      const id = 'lq' + (++seq), b = Math.min(18, Math.min(w, h) / 2 * .85), S = b * 1.9, u = mapURL(w, h, r, b);
       const ch = (sc, m, n) => '<feDisplacementMap in="SourceGraphic" in2="m" scale="' + sc + '" xChannelSelector="R" yChannelSelector="G"/><feColorMatrix type="matrix" values="' + m + '" result="' + n + '"/>';
       defs.insertAdjacentHTML('beforeend', '<filter id="' + id + '" x="0" y="0" width="' + w + '" height="' + h + '" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB"><feImage href="' + u + '" x="0" y="0" width="' + w + '" height="' + h + '" preserveAspectRatio="none" result="m"/>' +
         ch(S, '1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0', 'cr') + ch(S * .94, '0 0 0 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 1 0', 'cg') + ch(S * .88, '0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 0 0 1 0', 'cb') +
         '<feBlend in="cr" in2="cg" mode="screen" result="rg"/><feBlend in="rg" in2="cb" mode="screen"/></filter>');
-      cache.set(key, id); return id;
+      const ent = { id, n: 0, key }; cache.set(key, ent); return ent;
+    }
+    function release(ent) { // lepas filter lama (data-URL ikut terbuang) bila tak ada elemen yang memakainya
+      if (!ent || --ent.n > 0) return;
+      const f = svg.querySelector('#' + ent.id); if (f) f.remove(); cache.delete(ent.key);
     }
     function apply(el) {
       if (document.body.classList.contains('busy') && el.classList.contains('a')) return; // gelembung yang sedang mengetik
       const w = el.offsetWidth, h = el.offsetHeight; if (w < 8 || h < 8) return; // offsetWidth: tidak terpengaruh transform animasi GSAP
       const rad = Math.min(parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0, w / 2, h / 2);
-      el.style.setProperty('--lqf', 'url(#' + filterId(w, h, Math.round(rad)) + ')');
+      const ent = filterId(w, h, Math.round(rad)); if (el.__lqe === ent) return;
+      ent.n++; el.style.setProperty('--lqf', 'url(#' + ent.id + ')'); const old = el.__lqe; el.__lqe = ent; release(old);
     }
     const ro = new ResizeObserver(es => es.forEach(e => apply(e.target)));
     function add(el) { if (el.__lq) return; el.__lq = 1; ro.observe(el); apply(el); }
     function scan(r) { if (r.matches && r.matches(SEL)) add(r); if (r.querySelectorAll) r.querySelectorAll(SEL).forEach(add); }
     scan(document.body);
-    new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => { if (n.nodeType === 1) scan(n); }))).observe(document.body, { childList: true, subtree: true });
+    new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => { if (n.nodeType === 1 && !msgs.contains(n)) scan(n); }))).observe(document.body, { childList: true, subtree: true });
     // denyut pembiasan: skala displacement melonjak lalu kembali elastis (GSAP)
     function pulse(el, k) {
       const g = window.gsap, m = ((el.style.getPropertyValue('--lqf') || '').match(/#(lq\d+)/) || [])[1]; if (!g || !m) return;

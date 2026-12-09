@@ -90,7 +90,8 @@
   }
 
   /* ---------- 5. Sambutan: logo & kata naik pelan, chip menyusul ---------- */
-  let first = true;
+  let first = true, floatTw = null;
+  const stopFloat = () => { if (floatTw) { floatTw.kill(); floatTw = null; } };
   function empty() {
     const logo = $('.empty .logo'), hi = $('.empty .hi'); if (!logo || !hi) return;
     const text = hi.textContent; hi.setAttribute('aria-label', text); hi.textContent = '';
@@ -99,19 +100,20 @@
       if (i < a.length - 1) hi.appendChild(document.createTextNode(' '));
     });
     const words = hi.querySelectorAll('.wd'), chips = $$('#exs .chip');
-    g.killTweensOf([logo, words, chips]);
+    stopFloat(); g.killTweensOf([logo, words, chips]);
     const tl = g.timeline({ delay: first ? .5 : 0, defaults: { ease: SMOOTH } });
     tl.from(logo, { y: 22, scale: .9, opacity: 0, duration: 1.3 }, 0)
       .from(words, { y: 18, opacity: 0, duration: 1, stagger: .09 }, .15)
       .from(chips, { y: 16, opacity: 0, duration: .9, stagger: .07, clearProps: CLR }, .4);
     // logo mengambang sangat pelan
-    tl.add(() => { g.to(logo, { y: -7, duration: 3.2, ease: 'sine.inOut', yoyo: true, repeat: -1 }); }, 1.4);
+    tl.add(() => { if (document.contains(logo)) floatTw = g.to(logo, { y: -7, duration: 3.2, ease: 'sine.inOut', yoyo: true, repeat: -1 }); }, 1.4);
     first = false;
   }
 
   /* ---------- 6. Pesan: naik & muncul lembut ---------- */
   let nB = 0, rst = null;
   function bubble(el, role) {
+    stopFloat(); // layar sambutan sudah diganti pesan: hentikan animasi logo yang berulang tanpa henti
     const delay = Math.min(nB++, 6) * .05; if (!rst) rst = g.delayedCall(.06, () => { nB = 0; rst = null; });
     g.from(el, { y: 18, x: role === 'user' ? 10 : -10, scale: .97, opacity: 0, transformOrigin: role === 'user' ? '100% 100%' : '0% 100%', duration: .7, delay, ease: SMOOTH, clearProps: CLR });
   }
