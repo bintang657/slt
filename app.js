@@ -263,6 +263,8 @@
   let skillT = 0;
   $('#skills-search').oninput = () => { clearTimeout(skillT); skillT = setTimeout(() => { skillShown = 80; drawSkills(); }, 150); };
   $('#skills-load-more').onclick = () => { skillShown += 80; drawSkills(); };
+  // footer dihapus: daftar skill memuat lebih banyak otomatis saat digulir ke bawah
+  $('#skills-list').addEventListener('scroll', e => { const l = e.currentTarget; if (l.scrollTop + l.clientHeight >= l.scrollHeight - 500 && $('#skills-load-more').style.visibility === 'visible') { skillShown += 80; drawSkills(); } }, { passive: true });
   $('#skills-disable-all').onclick = () => { enabledSkills = []; saveSkills(); drawSkills(); toast('Semua skill dinonaktifkan'); };
   $('#skills-enable-results').onclick = () => {
     const qv = ($('#skills-search').value || '').trim().toLowerCase();
