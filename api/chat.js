@@ -84,6 +84,8 @@ const clean = s => String(s || '').replace(/[\r\n\[\]]+/g, ' ').trim().slice(0, 
 
 module.exports = async (req, res) => {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Metode tidak diizinkan' });
+  const _mt = (await require('../lib/store').get()).maint;
+  if (_mt && _mt.mode === 'on') return res.status(503).json({ error: 'Sedang maintenance. ' + (_mt.msg || 'Coba lagi nanti.') });
   const key = process.env.GROQ_API_KEY;
   if (!key) return res.status(500).json({ error: 'GROQ_API_KEY belum diatur di Vercel' });
 
