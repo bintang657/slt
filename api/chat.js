@@ -1,5 +1,5 @@
 // Vercel Serverless Function: kunci API hanya ada di server (Environment Variable).
-const { BASE, pick, scoreSkill, tokens } = require('../lib/skills');
+const { BASE, pick, scoreSkill, tokens, byId } = require('../lib/skills');
 const skillCatalog = require('../skills/catalog.json');
 const remoteSkillCache = new Map();
 const externalById = new Map(skillCatalog.skills.map(s => [s.id, s]));
@@ -13,12 +13,13 @@ async function loadExternalSkill(prompt, enabledIds) {
     if (score > bestScore) { best = item; bestScore = score; }
   }
   if (!best || bestScore < 5) return null;
+  if (byId().has(best.id)) return null; // sudah ada lokal: tidak perlu fetch ke GitHub
   if (remoteSkillCache.has(best.id)) return remoteSkillCache.get(best.id);
   try {
     const rawPath = best.path.split('/').map(encodeURIComponent).join('/');
     const url = 'https://raw.githubusercontent.com/' + best.repo + '/' + best.branch + '/' + rawPath;
-    const response = await fetch(url, { headers: { 'Accept': 'text/plain' } });
-    if (!response.ok) return null;
+    const response = await fetch(url, { headers: { 'Accept': 'text/plain' }, signal: AbortSignal.timeout(4000) }); // jangan menahan chat bila GitHub lambat
+    if (!response.ok) { remoteSkillCache.set(best.id, null); setTimeout(() => remoteSkillCache.delete(best.id), 60000).unref?.(); return null; }
     const content = (await response.text()).slice(0, 18000);
     if (!content.trim()) return null;
     const skill = {

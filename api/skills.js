@@ -1,5 +1,5 @@
 // Public UI catalog intentionally masks source skill names and repository details.
-const { SKILLS } = require('../lib/skills');
+const lib = require('../lib/skills');
 const catalog = require('../skills/catalog.json');
 
 function frontmatterDescription(content) {
@@ -58,10 +58,10 @@ function iconFor(id) {
   return 'code';
 }
 
-module.exports = (req, res) => {
-  if (req.method !== 'GET') return res.status(405).json({ error: 'Metode tidak diizinkan' });
-  const q = String(req.query && req.query.q || '').trim().toLowerCase().slice(0, 100);
-  const raw = SKILLS.map(skill => {
+let cached = null; // katalog dihitung sekali per instance server, bukan di tiap request
+function buildAll() {
+  if (cached) return cached;
+  const raw = lib.SKILLS.map(skill => {
     const desc = descriptionsFor(skill.id, frontmatterDescription(skill.content) || skill.description);
     return { id: skill.id, description_id: desc.id, description_en: desc.en, icon: iconFor(skill.id) };
   });
@@ -73,10 +73,20 @@ module.exports = (req, res) => {
   const all = [...raw, ...extras].map((s, i) => ({
     id: s.id, label: 'Skill ' + String(i + 1).padStart(3, '0'),
     description: s.description_id, description_id: s.description_id,
-    description_en: s.description_en, icon: s.icon
+    description_en: s.description_en, icon: s.icon,
+    _k: (s.description_id + ' ' + s.description_en).toLowerCase()
   }));
-  const items = q ? all.filter(s => (s.label + ' ' + s.description_id + ' ' + s.description_en).toLowerCase().includes(q)) : all;
+  cached = { all, bundled: raw.length, external: extras.length };
+  return cached;
+}
+
+module.exports = (req, res) => {
+  if (req.method !== 'GET') return res.status(405).json({ error: 'Metode tidak diizinkan' });
+  const q = String(req.query && req.query.q || '').trim().toLowerCase().slice(0, 100);
+  const { all, bundled, external } = buildAll();
+  const items = (q ? all.filter(s => s.label.toLowerCase().includes(q) || s._k.includes(q)) : all)
+    .map(({ _k, ...s }) => s);
   res.setHeader('Cache-Control', 'public, max-age=300, stale-while-revalidate=600');
   res.setHeader('X-Content-Type-Options', 'nosniff');
-  return res.status(200).json({ total: all.length, count: items.length, bundledCount: raw.length, externalCount: extras.length, skills: items.slice(0, 1000) });
+  return res.status(200).json({ total: all.length, count: items.length, bundledCount: bundled, externalCount: external, skills: items.slice(0, 1000) });
 };
