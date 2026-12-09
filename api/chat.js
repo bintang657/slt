@@ -79,6 +79,7 @@ const fsz = n => !n ? '' : n < 1024 ? n + ' B' : n < 1048576 ? Math.round(n / 10
 const fit = (t, cap) => t.length <= cap ? t : t.slice(0, Math.floor(cap * .7)) + '\n\n[… ' + (t.length - cap) + ' karakter di tengah dipotong …]\n\n' + t.slice(-Math.floor(cap * .3));
 const okImg = u => typeof u === 'string' && /^data:image\/(jpeg|png|webp);base64,/.test(u) && u.length < 2500000;
 let vmodel; // model gambar yang terakhir berhasil (per instance server)
+let shrink = 1, shrinkUntil = 0; // skala lampiran terakhir yang lolos setelah 413; berlaku 10 menit
 const clean = s => String(s || '').replace(/[\r\n\[\]]+/g, ' ').trim().slice(0, 120); // nama file aman untuk dimasukkan ke prompt
 
 module.exports = async (req, res) => {
@@ -102,12 +103,15 @@ module.exports = async (req, res) => {
   for (let i = raw.length - 1; i >= Math.max(0, raw.length - 6); i--) {
     if (raw[i].role === 'user' && Array.isArray(raw[i].images) && raw[i].images.some(okImg)) { imgAt = i; break; }
   }
-  let images = [], hasFiles = false, budget = Number(process.env.MAX_FILE_CHARS) || 110000, // total karakter lampiran per permintaan
-    ctx = Number(process.env.MAX_CTX_CHARS) || 150000; // total karakter teks percakapan (di luar lampiran)
+  const BUDGET = Number(process.env.MAX_FILE_CHARS) || 110000, // total karakter lampiran per permintaan
+    CTX = Number(process.env.MAX_CTX_CHARS) || 150000; // total karakter teks percakapan (di luar lampiran)
+  // build(scale): susun pesan; scale < 1 memperkecil semua jatah (dipakai bila Groq menolak 413 / melewati batas token per menit)
+  const build = scale => {
+  let images = [], hasFiles = false, budget = Math.round(BUDGET * scale), ctx = Math.round(CTX * scale);
   const msgs = new Array(raw.length);
   for (let i = raw.length - 1; i >= 0; i--) { // dari yang terbaru, agar file terbaru dapat jatah penuh
     // pesan pengguna maks 30.000 karakter, jawaban asisten 12.000; bila lebih, bagian tengah dipotong dengan penanda (bukan diam-diam)
-    const m = raw[i], blocks = []; let text = fit(m.content, Math.max(1500, Math.min(m.role === 'user' ? 30000 : 12000, ctx))); ctx -= text.length;
+    const m = raw[i], blocks = []; let text = fit(m.content, Math.max(1500, Math.min(Math.round((m.role === 'user' ? 30000 : 12000) * Math.max(scale, .3)), ctx))); ctx -= text.length;
     if (m.role === 'user' && Array.isArray(m.files)) {
       m.files.slice(0, 8).forEach(f => {
         if (!f || typeof f.name !== 'string') return;
@@ -123,10 +127,15 @@ module.exports = async (req, res) => {
       hasFiles = true;
       text = blocks.join('\n\n') + '\n\nPermintaan pengguna: ' + (text.trim() || 'tolong baca dan analisis lampiran di atas. Ringkas isinya, sebutkan poin penting, lalu tawarkan analisis lanjutan.');
     }
-    if (i === imgAt) images = m.images.filter(okImg).slice(0, 4);
+    if (i === imgAt) images = m.images.filter(okImg).slice(0, scale < .3 ? 1 : scale < .6 ? 2 : 4);
     msgs[i] = { role: m.role, content: text };
   }
   if (images.length) msgs[imgAt].content = [{ type: 'text', text: msgs[imgAt].content }].concat(images.map(u => ({ type: 'image_url', image_url: { url: u } })));
+  return { msgs, images, hasFiles };
+  };
+  const scale0 = Date.now() < shrinkUntil ? shrink : 1; // ingat batas yang baru saja menolak (per instance server)
+  const first = build(scale0);
+  let { msgs, images, hasFiles } = first;
 
   const today = new Date().toLocaleDateString('id-ID', { dateStyle: 'full', timeZone: 'Asia/Jakarta' });
   const lastRaw = [...raw].reverse().find(m => m.role === 'user');
@@ -153,14 +162,16 @@ module.exports = async (req, res) => {
 
   try {
     const up = new AbortController(); res.on('close', () => up.abort()); // klien berhenti/terputus -> hentikan juga permintaan ke Groq
+    let sc = scale0; // skala yang sedang dipakai (juga mengecilkan max_tokens, karena Groq menghitungnya ke batas token per menit)
     const call = (extra, model, sys = system) => fetch('https://api.groq.com/openai/v1/chat/completions', {
       method: 'POST', signal: up.signal,
       headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key },
-      body: JSON.stringify(Object.assign({ model, max_tokens: skill.max || (skill.effort === 'high' ? 6000 : 4000), stream: true, temperature: skill.temp, messages: [{ role: 'system', content: sys }, ...msgs] }, extra))
+      body: JSON.stringify(Object.assign({ model, max_tokens: Math.max(1500, Math.round((skill.max || (skill.effort === 'high' ? 6000 : 4000)) * Math.max(sc, .4))), stream: true, temperature: skill.temp, messages: [{ role: 'system', content: sys }, ...msgs] }, extra))
     });
     // reasoning_effort: berpikir lebih dalam untuk kode/matematika (tidak dipakai model gambar).
     // Jika model teks tidak mendukung, ulangi tanpa parameter itu.
     let r, searched = false;
+    const attempt = async () => {
     if (images.length) {
       let cands = [vmodel || process.env.GROQ_VISION_MODEL || 'meta-llama/llama-4-scout-17b-16e-instruct'], more = false;
       for (let k = 0; k < cands.length; k++) {
@@ -178,6 +189,17 @@ module.exports = async (req, res) => {
       if (searched && (r.status === 400 || r.status === 404 || r.status === 422 || r.status >= 500)) { searched = false; r = await call(plain, textModel, noSearchSys); }
       if (r.status === 400) r = await call({}, textModel, searched ? system : noSearchSys);
     }
+    };
+    // 413 = permintaan melebihi batas token Groq: perkecil lampiran/riwayat otomatis lalu ulangi (maks 4 percobaan)
+    for (let n = 0; n < 4; n++) {
+      await attempt();
+      if (r.status !== 413) break;
+      let lim = 0, req = 0;
+      try { const d = ((await r.json()).error || {}).message || ''; lim = +((d.match(/Limit (\d+)/i) || [])[1] || 0); req = +((d.match(/Requested (\d+)/i) || [])[1] || 0); } catch (e) {}
+      sc = Math.max(.05, Math.min(sc * .6, lim && req ? sc * lim / req * .7 : sc * .5));
+      ({ msgs, images, hasFiles } = build(sc));
+    }
+    if (r.ok && sc < 1) { shrink = sc; shrinkUntil = Date.now() + 600000; }
     if (!r.ok) {
       let d = ''; try { d = ((await r.json()).error || {}).message || ''; } catch (e) {}
       const em = r.status === 413 ? 'Lampiran terlalu besar untuk model. Coba file yang lebih kecil atau kirim bagian tertentu saja.'
