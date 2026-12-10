@@ -45,7 +45,8 @@
     chat: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>'
   };
   const greet = () => { const h = new Date().getHours(); return 'Selamat ' + (h < 11 ? 'pagi' : h < 15 ? 'siang' : h < 18 ? 'sore' : 'malam') + ', aku Slate'; };
-  const EX = ['Debug error JavaScript berikut', 'Review kode dan cari potensi bug', 'Buat struktur proyek Node.js'];
+  const EX_POOL = ["Debug error JavaScript berikut", "Review kode dan cari potensi bug", "Buat struktur proyek Node.js", "Jelaskan kode ini baris per baris", "Ubah kode ini jadi lebih singkat dan rapi", "Buatkan REST API sederhana dengan Express", "Kenapa aplikasiku lambat? Bantu cari penyebabnya", "Tulis unit test untuk fungsi berikut", "Jelaskan perbedaan async/await dan Promise", "Buat query SQL untuk laporan penjualan bulanan", "Rapikan regex ini dan jelaskan cara kerjanya", "Buat skrip Python untuk merapikan file CSV", "Jelaskan konsep closure dengan contoh sederhana", "Bantu rancang database untuk aplikasi toko online", "Ubah kode ini dari JavaScript ke TypeScript", "Buat halaman login yang rapi dengan HTML dan CSS", "Cara deploy proyek ke Vercel langkah demi langkah", "Tulis README yang bagus untuk proyekku", "Cari celah keamanan pada kode berikut", "Buat fungsi debounce dan jelaskan kegunaannya", "Ringkas teks berikut jadi poin-poin penting", "Bantu tulis email profesional untuk klien", "Beri ide nama dan slogan untuk proyek baru", "Jelaskan Git branch, merge, dan rebase dengan mudah", "Buat jadwal belajar pemrograman 30 hari", "Terjemahkan teks ini ke bahasa Inggris yang natural", "Jelaskan cara kerja API dan JSON untuk pemula", "Buat bot Telegram sederhana dengan Node.js", "Optimalkan performa halaman web saya", "Buat animasi CSS yang halus untuk tombol", "Bantu perbaiki pesan error 500 di server", "Jelaskan apa itu Docker dengan analogi sehari-hari", "Buat kalkulator sederhana dengan JavaScript", "Susun rencana fitur untuk aplikasi chat", "Jelaskan perbedaan SQL dan NoSQL", "Tulis caption menarik untuk promosi produk"];
+  const pickEX = () => { const a = EX_POOL.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a.slice(0, 3); };
 
   function bubble(role, html) { const d = document.createElement('div'); d.className = 'm ' + (role === 'user' ? 'u' : 'a'); d.innerHTML = html; msgs.appendChild(d); msgs.scrollTop = msgs.scrollHeight; FX.bubble(d, role); return d; }
   function actions(el, text, last) {
@@ -70,7 +71,7 @@
     $('#ttl').textContent = cur ? cur.t : '';
     if (!m.length) {
       msgs.innerHTML = '<div class="empty"><div class="eh"><div class="logo"><img src="assets/icon.png?v=8" alt="" class="lg"></div><b class="hi">' + greet() + '</b></div></div>';
-      $('#exs').innerHTML = EX.map(t => '<button class="chip">' + t + '</button>').join('');
+      $('#exs').innerHTML = pickEX().map(t => '<button class="chip">' + t + '</button>').join('');
       FX.empty();
     } else {
       $('#exs').innerHTML = '';
