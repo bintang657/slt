@@ -369,4 +369,22 @@
     }
     st.files[f] = code; st.active = f; open();
   });
+  function updateLiveFile(path, content, complete) {
+    if (typeof path !== 'string' || path.length > 60 || !NAMERX.test(path) || typeof content !== 'string') return false;
+    const isNew = st.files[path] == null, changedFile = path !== st.active;
+    st.files[path] = content; st.active = path;
+    if (!layer.classList.contains('open')) open();
+    if (isNew || changedFile) tree();
+    ta.value = content; paint();
+    if (document.activeElement !== ta) ta.focus();
+    ta.setSelectionRange(content.length, content.length); ta.scrollTop = ta.scrollHeight;
+    if (complete) { run(); save(); } else saveD();
+    return true;
+  }
+  window.IDE = {
+    open,
+    getFiles: () => ({ ...st.files }),
+    getActiveFile: () => st.active,
+    updateLiveFile
+  };
 })();

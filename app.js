@@ -49,6 +49,9 @@
   const greet = () => 'Mau dibantu apa?';
   const EX_POOL = ["Debug error JavaScript berikut", "Review kode dan cari potensi bug", "Buat struktur proyek Node.js", "Jelaskan kode ini baris per baris", "Ubah kode ini jadi lebih singkat dan rapi", "Buatkan REST API sederhana dengan Express", "Kenapa aplikasiku lambat? Bantu cari penyebabnya", "Tulis unit test untuk fungsi berikut", "Jelaskan perbedaan async/await dan Promise", "Buat query SQL untuk laporan penjualan bulanan", "Rapikan regex ini dan jelaskan cara kerjanya", "Buat skrip Python untuk merapikan file CSV", "Jelaskan konsep closure dengan contoh sederhana", "Bantu rancang database untuk aplikasi toko online", "Ubah kode ini dari JavaScript ke TypeScript", "Buat halaman login yang rapi dengan HTML dan CSS", "Cara deploy proyek ke Vercel langkah demi langkah", "Tulis README yang bagus untuk proyekku", "Cari celah keamanan pada kode berikut", "Buat fungsi debounce dan jelaskan kegunaannya", "Ringkas teks berikut jadi poin-poin penting", "Bantu tulis email profesional untuk klien", "Beri ide nama dan slogan untuk proyek baru", "Jelaskan Git branch, merge, dan rebase dengan mudah", "Buat jadwal belajar pemrograman 30 hari", "Terjemahkan teks ini ke bahasa Inggris yang natural", "Jelaskan cara kerja API dan JSON untuk pemula", "Buat bot Telegram sederhana dengan Node.js", "Optimalkan performa halaman web saya", "Buat animasi CSS yang halus untuk tombol", "Bantu perbaiki pesan error 500 di server", "Jelaskan apa itu Docker dengan analogi sehari-hari", "Buat kalkulator sederhana dengan JavaScript", "Susun rencana fitur untuk aplikasi chat", "Jelaskan perbedaan SQL dan NoSQL", "Tulis caption menarik untuk promosi produk"];
   const pickEX = () => { const a = EX_POOL.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a.slice(0, 3); };
+  const codeIntent = /\b(?:buat(?:kan)?|bikin|tulis|implementasikan|tambahkan|perbaiki|debug|refactor|ubah|modifikasi|optimalkan|generate|build|create|fix|write|add|update|edit|develop|coding)\b/i;
+  const codeTarget = /\b(?:kode|code|coding|program|aplikasi|app|website|web|landing\s?page|halaman|html|css|javascript|typescript|python|node(?:\.js)?|js|jsx|ts|tsx|py|java|go|rs|sql|script|fungsi|function|api|proyek|project|file|bug|error|kalkulator|calculator|todo|dashboard|login|form|database|bot|ui|ux|komponen|component|fitur|game|portfolio|widget|tema)\b/i;
+  const isCodingTask = text => codeIntent.test(text || '') && codeTarget.test(text || '');
 
   function bubble(role, html) { const d = document.createElement('div'); d.className = 'm ' + (role === 'user' ? 'u' : 'a'); d.innerHTML = html; msgs.appendChild(d); msgs.scrollTop = msgs.scrollHeight; FX.bubble(d, role); return d; }
   function actions(el, text, last) {
@@ -99,15 +102,67 @@
   function newChat() { if (ac) ac.abort(); ATT.clear(); if (cur && !cur.m.length) { chats = chats.filter(c => c !== cur); save(); } cur = null; q.value = ''; render(); nav(false); }
 
   async function ask() {
+    const lastUser = [...cur.m].reverse().find(m => m.r === 'user');
+    const codeTask = !!(lastUser && lastUser.code);
+    if (codeTask && window.IDE) window.IDE.open();
+    const liveFiles = new Map();
     const el = bubble('a', '<div class="think">Sebentar, ya\u2026</div><div class="dots"><span></span><span></span><span></span></div>');
     FX.dots(el); busy = true; document.body.classList.add('busy'); ac = new AbortController(); let out = '', tm = 0, dirty = false;
     const near = () => msgs.scrollHeight - msgs.scrollTop - msgs.clientHeight < 140;
     const paint = () => { tm = 0; if (!dirty) return; dirty = false; const s = near(); el.innerHTML = md(out); if (s) msgs.scrollTop = msgs.scrollHeight; };
     const sched = () => { dirty = true; if (!tm) tm = setTimeout(() => requestAnimationFrame(paint), 50); };
     const flush = () => { clearTimeout(tm); paint(); };
+    const syncLiveFiles = (source, final) => {
+      if (!codeTask || !window.IDE) return;
+      const re = /\[\[FILE:[ \t]*([^\]\n]+?)[ \t]*\]\][ \t]*\n?([\s\S]*?)(?:\n?[ \t]*\[\[\/FILE\]\]|$)/g;
+      let m;
+      while ((m = re.exec(source))) {
+        const path = m[1].trim(), closed = /\[\[\/FILE\]\]\s*$/.test(m[0]);
+        const content = closed ? m[2] : m[2].replace(/\n?\[\[\/FILE[^\]]*$/, '');
+        const prev = liveFiles.get(path);
+        if (!prev || prev.content !== content || (!prev.done && (closed || final))) {
+          window.IDE.updateLiveFile(path, content, closed || !!final);
+          liveFiles.set(path, { content, done: closed || !!final });
+        }
+      }
+
+      if (!source.includes('[[FILE:')) {
+        const extByLang = { html: 'html', htm: 'html', css: 'css', js: 'js', javascript: 'js', jsx: 'jsx', ts: 'ts', typescript: 'ts', tsx: 'tsx', py: 'py', python: 'py', json: 'json', sql: 'sql', md: 'md' };
+        const fences = /```([^\n`]*)\n([\s\S]*?)(?:```|$)/g;
+        let index = 0, f;
+        while ((f = fences.exec(source))) {
+          const tag = (f[1].trim().split(/\s+/)[0] || '').toLowerCase(), ext = extByLang[tag] || 'js';
+          const stem = ext === 'html' && index === 0 ? 'index' : ext === 'css' && index === 0 ? 'style' : ext === 'js' && index === 0 ? 'script' : 'file-' + (index + 1);
+          const path = stem + '.' + ext, closed = f[0].endsWith('```');
+          const content = closed ? f[2] : f[2].replace(/\n?```[^`]*$/, '');
+          const prev = liveFiles.get(path);
+          if (!prev || prev.content !== content || (!prev.done && (closed || final))) {
+            window.IDE.updateLiveFile(path, content, closed || !!final);
+            liveFiles.set(path, { content, done: closed || !!final });
+          }
+          index++;
+        }
+      }
+    };
     try {
+      const messages = await ATT.pack(cur.m.slice(-20));
+      if (codeTask && window.IDE && window.IDE.getFiles) {
+        const target = [...messages].reverse().find(m => m.role === 'user');
+        const files = window.IDE.getFiles(), active = window.IDE.getActiveFile && window.IDE.getActiveFile();
+        if (target && Object.keys(files).length) {
+          const names = [active, ...Object.keys(files)].filter((n, i, a) => n && a.indexOf(n) === i).slice(0, 8);
+          let remaining = 90000;
+          const projectFiles = [];
+          for (const name of names) {
+            if (!remaining) break;
+            const full = files[name], text = full.slice(0, remaining); remaining -= text.length;
+            projectFiles.push({ name, kind: 'Teks/Kode', size: full.length, text, note: text.length < full.length ? 'isi dipotong untuk menjaga ukuran konteks' : '' });
+          }
+          target.files = [...(Array.isArray(target.files) ? target.files : []), ...projectFiles].slice(0, 8);
+        }
+      }
       const r = await fetch('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ac.signal,
-        body: JSON.stringify({ messages: await ATT.pack(cur.m.slice(-20)), plugin: PLG.pack(([...cur.m].reverse().find(x => x.r === 'user') || {}).c) }) });
+        body: JSON.stringify({ coding: codeTask, messages, plugin: PLG.pack((lastUser || {}).c) }) });
       if (!r.ok) { let e = ''; try { e = (await r.json()).error; } catch (_) {} throw new Error(e || 'Kode ' + r.status); }
       if (r.headers.get('x-slate-search') === '1') { const th = el.querySelector('.think'); if (th) th.textContent = 'Sedang mencari di web…'; }
       const rd = r.body.getReader(), dc = new TextDecoder(); let buf = '';
@@ -117,14 +172,15 @@
         while ((i = buf.indexOf('\n')) >= 0) {
           const ln = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
           if (!ln.startsWith('data:')) continue; const d = ln.slice(5).trim(); if (d === '[DONE]') continue;
-          try { const t = JSON.parse(d).choices[0].delta.content; if (t) { out += t; sched(); } } catch (_) {}
+          try { const t = JSON.parse(d).choices[0].delta.content; if (t) { out += t; syncLiveFiles(out, false); sched(); } } catch (_) {}
         }
       }
+      syncLiveFiles(out, true);
       flush();
       if (!out) throw new Error('Jawaban kosong');
     } catch (e) {
-      if (e.name === 'AbortError') { flush(); if (!out) el.remove(); }
-      else if (out) { flush(); toast('Koneksi terputus. Jawaban yang sudah ada tetap tersimpan.'); } // bagian yang sudah diterima tetap disimpan
+      if (e.name === 'AbortError') { syncLiveFiles(out, true); flush(); if (!out) el.remove(); }
+      else if (out) { syncLiveFiles(out, true); flush(); toast('Koneksi terputus. Jawaban yang sudah ada tetap tersimpan.'); } // bagian yang sudah diterima tetap disimpan
       else { // gagal total: tampilkan pesan + tombol Ulangi, dan JANGAN simpan sebagai jawaban asisten
         clearTimeout(tm); dirty = false; el.innerHTML = esc('Maaf, ada kendala: ' + e.message);
         const a = document.createElement('div'); a.className = 'acts'; a.innerHTML = '<button class="rg" data-a="rg" aria-label="Ulangi">' + SV.rg + '</button>'; a.onclick = () => regen(); el.appendChild(a);
@@ -145,7 +201,10 @@
     if (!cur.m.length) view.classList.remove('fresh');
     msgs.querySelector('.empty')?.remove(); $('#exs').innerHTML = ''; $('#ttl').textContent = cur.t;
     $$('.acts [data-last]').forEach(b => b.remove());
-    const um = { r: 'user', c: text }; if (files.length) um.f = files; cur.m.push(um); save(); bubble('user', ATT.fl(files) + esc(text)); q.value = ''; q.style.height = ''; FX.send(); list(); ask();
+    const codeTask = isCodingTask(text + ' ' + files.map(f => f.name || '').join(' '));
+    const um = { r: 'user', c: text }; if (files.length) um.f = files; if (codeTask) um.code = true; cur.m.push(um); save(); bubble('user', ATT.fl(files) + esc(text)); q.value = ''; q.style.height = ''; FX.send(); list();
+    if (codeTask && window.IDE) window.IDE.open();
+    ask();
   }
 
 

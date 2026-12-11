@@ -3,6 +3,6 @@
   "version": "4.0.0",
   "private": true,
   "scripts": {
-    "test": "node tests/plugins.test.js && node tests/plugins-client.test.js"
+    "test": "node tests/plugins.test.js && node tests/plugins-client.test.js && node tests/code-routing.test.js"
   }
 }
