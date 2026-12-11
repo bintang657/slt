@@ -6,6 +6,6 @@
     "node": ">=18"
   },
   "scripts": {
-    "test": "node tests/skills.test.js"
+    "test": "node tests/skills.test.js && node tests/plugins.test.js && node tests/plugins-client.test.js"
   }
 }

@@ -1,6 +1,7 @@
 (function () {
   const FX = window.FX || new Proxy({}, { get: () => () => {} }); // fx.js opsional
   const ATT = window.ATT || { fl: () => '', state: () => ({ loading: 0, ok: 0, bad: 0 }), take: () => [], restore() {}, clear() {}, forget() {}, imgCount: () => 0, pack: async ms => ms.map(x => ({ role: x.r === 'user' ? 'user' : 'assistant', content: x.c })) }; // files.js opsional
+  const PLG = window.PLG || { pack: () => null }; // plugins.js opsional
   const OUT = window.OUT || { pre: t => t, post: h => h, strip: t => t }; // outfile.js opsional (kartu unduh file)
   const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
   const q = $('#q'), msgs = $('#msgs'), view = $('#view');
@@ -105,7 +106,7 @@
     const flush = () => { clearTimeout(tm); paint(); };
     try {
       const r = await fetch('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ac.signal,
-        body: JSON.stringify({ mode, messages: await ATT.pack(cur.m.slice(-20)), enabledSkills }) });
+        body: JSON.stringify({ mode, messages: await ATT.pack(cur.m.slice(-20)), enabledSkills, plugin: PLG.pack(([...cur.m].reverse().find(x => x.r === 'user') || {}).c) }) });
       if (!r.ok) { let e = ''; try { e = (await r.json()).error; } catch (_) {} throw new Error(e || 'Kode ' + r.status); }
       if (r.headers.get('x-slate-search') === '1') { const th = el.querySelector('.think'); if (th) th.textContent = 'Slate sedang mencari di web\u2026'; }
       const rd = r.body.getReader(), dc = new TextDecoder(); let buf = '';
