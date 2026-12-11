@@ -25,5 +25,11 @@ assert.match(ide, /getFiles: \(\) => \(\{ \.\.\.st\.files \}\)/, 'workspace IDE 
 assert.match(ide, /getActiveFile: \(\) => st\.active/, 'file aktif diprioritaskan sebagai konteks');
 assert.match(api, /const coding = b\.coding === true/);
 assert.match(api, /coding \? '\\n\\n' \+ CODE_OUT/);
+assert.match(html, /lib\/project\.js"><\/script>/, 'workspace backup validator loads before the IDE');
+assert.match(ide, /indexedDB\.open\('slate-workspace'/, 'workspace persistence uses asynchronous IndexedDB');
+assert.match(ide, /id="ide-import"[\s\S]*id="ide-export"/, 'workspace supports restore and backup');
+assert.match(ide, /const norm = \(base, src\)/, 'preview resolves nested frontend asset paths');
+assert.match(ide, /v\.length > 240000/, 'large files skip expensive syntax highlighting');
+assert.match(ide, /sandbox="allow-scripts allow-modals allow-forms"/, 'preview remains isolated without same-origin access');
 assert.doesNotMatch(html, /data-mode="agent"|mode-select|mode-help/, 'tidak menambahkan kembali pilihan mode Agent');
 console.log('Code task routing and live IDE tests passed');

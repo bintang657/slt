@@ -1,0 +1,12 @@
+'use strict';
+const assert = require('node:assert/strict');
+const { encode, decode, validate, MAX_FILES } = require('../lib/project');
+const original = { active: 'src/app.js', files: { 'index.html': '<main>Hi</main>', 'src/app.js': 'console.log("halo 👋")', 'style.css': 'body { color: teal }' } };
+const restored = decode(encode(original));
+assert.deepEqual({ ...restored, files: { ...restored.files } }, original, 'projects round-trip with nested paths and UTF-8 text');
+assert.throws(() => decode('{'), /JSON/);
+assert.throws(() => decode(JSON.stringify({ format: 'slate-workspace', version: 2, files: {} })), /Format/);
+assert.throws(() => validate({ '../escape.js': 'nope' }), /Path/);
+assert.throws(() => validate({ 'src/app.js': 42 }), /teks/);
+assert.throws(() => validate(Object.fromEntries(Array.from({ length: MAX_FILES + 1 }, (_, i) => [`f${i}.txt`, '']))), /terlalu banyak/);
+console.log('Workspace project backup tests passed');

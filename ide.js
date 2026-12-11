@@ -14,8 +14,35 @@
     try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {}
   }
   if (st.files[st.active] == null) st.active = Object.keys(st.files)[0] || '';
-  let live = true, cons = [], lastK = '';
-  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} };
+  let live = true, cons = [], lastK = '', revision = 0, persistTimer;
+  let dbPromise;
+  const openStore = () => {
+    if (!('indexedDB' in window)) return Promise.reject(new Error('IndexedDB unavailable'));
+    if (!dbPromise) dbPromise = new Promise((resolve, reject) => {
+      const request = indexedDB.open('slate-workspace', 1);
+      request.onupgradeneeded = () => { if (!request.result.objectStoreNames.contains('projects')) request.result.createObjectStore('projects', { keyPath: 'key' }); };
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error || new Error('Could not open workspace storage'));
+    });
+    return dbPromise;
+  };
+  const writeStore = async snapshot => {
+    const db = await openStore();
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction('projects', 'readwrite');
+      tx.objectStore('projects').put({ key: KEY, state: snapshot, savedAt: snapshot.savedAt || Date.now() });
+      tx.oncomplete = resolve; tx.onerror = () => reject(tx.error || new Error('Workspace save failed')); tx.onabort = () => reject(tx.error || new Error('Workspace save aborted'));
+    });
+  };
+  const save = () => {
+    st.savedAt = Date.now(); revision++;
+    if (!('indexedDB' in window)) { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} return; }
+    clearTimeout(persistTimer);
+    persistTimer = setTimeout(() => {
+      const snapshot = JSON.parse(JSON.stringify(st));
+      writeStore(snapshot).catch(() => { try { localStorage.setItem(KEY, JSON.stringify(snapshot)); } catch {} });
+    }, 180);
+  }
   const deb = (f, ms) => { let t; return () => { clearTimeout(t); t = setTimeout(f, ms); }; };
   const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   const sp = (c, m) => '<span class="ix' + c + '">' + m + '</span>';
@@ -134,10 +161,17 @@
     };
   }
   function build() {
-    const F = st.files, hn = F['index.html'] != null ? 'index.html' : Object.keys(F).find(n => ext(n) === 'html' && !/^api\//.test(n)), norm = n => n.replace(/^(?:\.?\/)+/, '');
+    const F = st.files, hn = F['index.html'] != null ? 'index.html' : Object.keys(F).find(n => ext(n) === 'html' && !/^api\//.test(n));
+    const norm = (base, src) => {
+      if (/^(?:[a-z][a-z0-9+.-]*:|\/\/|#)/i.test(src)) return null;
+      let path = src.split(/[?#]/, 1)[0]; try { path = decodeURIComponent(path); } catch {}
+      const parts = path.startsWith('/') ? [] : base.slice(0, base.lastIndexOf('/') + 1).split('/').filter(Boolean);
+      for (const bit of path.split('/')) { if (!bit || bit === '.') continue; if (bit === '..') { if (!parts.length) return null; parts.pop(); } else parts.push(bit); }
+      return parts.join('/');
+    };
     let h = hn ? F[hn] : '<!DOCTYPE html><html><body></body></html>', used = {};
-    h = h.replace(/<link[^>]*href=["']([^"']+)["'][^>]*>/gi, (m, n) => { const k = norm(n); return F[k] != null && ext(k) === 'css' ? (used[k] = 1, '<style>' + F[k] + '</style>') : m; });
-    h = h.replace(/<script([^>]*)src=["']([^"']+)["']([^>]*)><\/script>/gi, (m, a, n) => { const k = norm(n); return F[k] != null && ext(k) === 'js' ? (used[k] = 1, '<script>' + F[k].replace(/<\/script/gi, '<\\/script') + '<\/script>') : m; });
+    h = h.replace(/<link[^>]*href=["']([^"']+)["'][^>]*>/gi, (m, n) => { const k = norm(hn || '', n); return k && F[k] != null && ext(k) === 'css' ? (used[k] = 1, '<style>' + F[k] + '</style>') : m; });
+    h = h.replace(/<script([^>]*)src=["']([^"']+)["']([^>]*)><\/script>/gi, (m, a, n) => { const k = norm(hn || '', n); return k && F[k] != null && ext(k) === 'js' ? (used[k] = 1, '<script>' + F[k].replace(/<\/script/gi, '<\\/script') + '<\/script>') : m; });
     let extra = '', api = {};
     Object.keys(F).forEach(n => { if (/^api\/.+\.m?js$/.test(n)) { api[n] = F[n]; return; } if (used[n] || h.includes(n)) return; if (ext(n) === 'css') extra += '<style>' + F[n] + '</style>'; else if (ext(n) === 'js') extra += '<script>' + F[n].replace(/<\/script/gi, '<\\/script') + '<\/script>'; });
     if (extra) h = /<\/body>/i.test(h) ? h.replace(/<\/body>/i, m => extra + m) : h + extra;
@@ -158,7 +192,7 @@
 .ib.sm{height:30px;min-width:30px}.ib.sm svg{width:16px;height:16px}
 .ide-body{position:relative;flex:1;min-height:0;display:flex}
 .ide-ex{display:none;flex-direction:column;flex:none;width:214px;margin:0 2px 10px 12px;border-radius:18px;background:rgba(0,0,0,.3);box-shadow:inset 0 0 0 1px rgba(255,255,255,.08);overflow:hidden}.ex .ide-ex{display:flex}
-.ide-exh{display:flex;align-items:center;justify-content:space-between;padding:8px 6px 2px 16px;font:600 12px Onest,sans-serif;color:var(--mute);letter-spacing:.06em;text-transform:uppercase}
+.ide-exh{display:flex;align-items:center;justify-content:space-between;padding:8px 6px 2px 16px;font:600 12px Onest,sans-serif;color:var(--mute);letter-spacing:.06em;text-transform:uppercase}.ide-exh>div{display:flex;align-items:center;gap:1px}.ide-exh .ib{letter-spacing:normal}
 .ide-tree{flex:1;overflow:auto;padding:4px 8px 10px;scrollbar-width:thin}.ide-empty{padding:14px 10px;color:var(--mute);font:12.5px/1.6 Onest,sans-serif;text-align:center}
 .tr{display:flex;align-items:center;gap:6px;width:100%;border:0;background:none;color:var(--mute);padding:8px 10px 8px calc(10px + var(--d)*14px);border-radius:10px;font:500 13.5px Onest,sans-serif;text-align:left;cursor:pointer;white-space:nowrap;overflow:hidden}.tr span{overflow:hidden;text-overflow:ellipsis}
 .tr:hover{background:rgba(255,255,255,.07);color:#fff}.tr.on{background:rgba(255,255,255,.13);color:#fff;font-weight:600}.tr.dir{color:rgba(255,255,255,.88)}.tr svg{width:14px;height:14px;flex:none;transition:transform .15s}.tr.dir.c svg{transform:rotate(-90deg)}.hd .tr:not(.dir){padding-left:calc(30px + var(--d)*14px)}
@@ -191,7 +225,7 @@
 <button class="ib" id="ide-rst" title="Reset" aria-label="Reset"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7M3 4v5h5"/></svg></button>
 <button class="ib go" id="ide-run" title="Jalankan" aria-label="Jalankan"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.5.9l10-6.5a1 1 0 0 0 0-1.8l-10-6.5A1 1 0 0 0 8 5.5z"/></svg></button></div></div>
 <div class="ide-body ex" id="ide-body"><div class="ide-bd" id="ide-bd"></div>
-<aside class="ide-ex"><div class="ide-exh"><span>File</span><button class="ib sm" id="ide-add" title="File baru" aria-label="File baru"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button></div><div class="ide-tree" id="ide-tree"></div></aside>
+<aside class="ide-ex"><div class="ide-exh"><span>File</span><div><button class="ib sm" id="ide-import" title="Pulihkan proyek" aria-label="Pulihkan proyek"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3m0 0L8 7m4-4 4 4M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg></button><button class="ib sm" id="ide-export" title="Simpan proyek" aria-label="Simpan proyek"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0 4-4m-4 4-4-4M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg></button><button class="ib sm" id="ide-add" title="File baru" aria-label="File baru"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button></div></div><input id="ide-project-file" type="file" accept=".json,application/json" hidden><div class="ide-tree" id="ide-tree"></div></aside>
 <div class="ide-mid"><div class="ide-path"><span class="ide-pt" id="ide-pt" title="Ubah nama"></span><button class="ib sm" id="ide-del" title="Hapus file" aria-label="Hapus file"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg></button></div>
 <div class="ide-main" id="ide-main" data-v="code"><div class="ide-ed"><pre class="ide-ln" id="ide-ln"></pre><div class="ide-wrap"><pre class="ide-hl" id="ide-hl"></pre><textarea class="ide-ta" id="ide-ta" wrap="off" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-label="Editor kode" placeholder="Belum ada file. Tekan + File untuk mulai."></textarea></div></div>
 <div class="ide-pv"><iframe id="ide-fr" sandbox="allow-scripts allow-modals allow-forms" title="Pratinjau"></iframe><div class="ide-con" id="ide-con"></div></div></div>
@@ -200,7 +234,7 @@
   const $ = s => layer.querySelector(s), ta = $('#ide-ta'), hlEl = $('#ide-hl'), ln = $('#ide-ln'), fr = $('#ide-fr'), con = $('#ide-con'), main = $('#ide-main'), pv = $('.ide-pv'), bd = $('#ide-body');
   const toast = t => { const e = document.getElementById('toast'); if (!e) return; e.textContent = t; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), 2000); };
   function paint() {
-    const v = ta.value; hlEl.innerHTML = hl(v, ext(st.active)) + '\n';
+    const v = ta.value; hlEl.innerHTML = (v.length > 240000 ? esc(v) : hl(v, ext(st.active))) + '\n';
     const n = v.split('\n').length; if (ln.dataset.n != n) { ln.dataset.n = n; ln.textContent = Array.from({ length: n }, (_, i) => i + 1).join('\n'); }
     hlEl.scrollTop = ln.scrollTop = ta.scrollTop; hlEl.scrollLeft = ta.scrollLeft;
   }
@@ -342,6 +376,24 @@
     const o = st.active, n = await sdlg.prompt('Gunakan / untuk memasukkan ke folder, mis. api/users.js', { title: 'Ubah nama', value: o, ok: 'Simpan', maxlength: 60, validate: v => { v = v.trim(); return !NAMERX.test(v) ? 'Nama tidak valid (contoh: api/users.js)' : v !== o && st.files[v] != null ? 'File sudah ada' : ''; } });
     if (n == null || n.trim() === o) return; const nn = n.trim(), nf = {}; Object.keys(st.files).forEach(k => { nf[k === o ? nn : k] = st.files[k]; }); st.files = nf; show(nn); run();
   };
+  $('#ide-export').onclick = () => {
+    try {
+      if (!window.SlateProject) throw new Error('Fitur simpan proyek belum tersedia. Muat ulang halaman.');
+      const blob = new Blob([window.SlateProject.encode(st)], { type: 'application/json' }), url = URL.createObjectURL(blob), a = document.createElement('a');
+      a.href = url; a.download = 'slate-project.json'; a.click(); setTimeout(() => URL.revokeObjectURL(url), 4000); toast('Salinan proyek diunduh');
+    } catch (e) { toast(e.message || 'Proyek tidak dapat disimpan'); }
+  };
+  const projectInput = $('#ide-project-file');
+  $('#ide-import').onclick = () => projectInput.click();
+  projectInput.onchange = async () => {
+    const file = projectInput.files && projectInput.files[0]; projectInput.value = ''; if (!file) return;
+    if (file.size > 16 * 1024 * 1024) return toast('File proyek terlalu besar (maksimal 16 MB)');
+    try {
+      const imported = window.SlateProject.decode(await file.text());
+      if (Object.keys(st.files).length && !await sdlg.confirm('Proyek yang sedang terbuka akan diganti dengan salinan ini.', { title: 'Pulihkan proyek?', ok: 'Pulihkan', danger: true })) return;
+      st = imported; show(st.active); run(); save(); toast('Proyek berhasil dipulihkan');
+    } catch (e) { toast(e.message || 'File proyek tidak dapat dibuka'); }
+  };
   $('#ide-dl').onclick = () => { if (!st.active) return toast('Buat file dulu sebelum mengunduh'); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([ta.value], { type: 'text/plain' })); a.download = st.active.split('/').pop(); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); };
   $('#ide-ask').onclick = () => {
     const q = document.getElementById('q'); if (!q) return; close();
@@ -387,4 +439,29 @@
     getActiveFile: () => st.active,
     updateLiveFile
   };
+  // IndexedDB keeps large multi-file projects off the synchronous localStorage path.
+  // The legacy record remains readable; it is used only when IndexedDB is unavailable.
+  (async () => {
+    const beganAt = revision;
+    try {
+      const db = await openStore();
+      const record = await new Promise((resolve, reject) => {
+        const req = db.transaction('projects', 'readonly').objectStore('projects').get(KEY);
+        req.onsuccess = () => resolve(req.result || null); req.onerror = () => reject(req.error);
+      });
+      if (revision !== beganAt) return;
+      if (record && record.state && window.SlateProject) {
+        const stored = window.SlateProject.validate(record.state.files), storedAt = Number(record.savedAt || record.state.savedAt) || 0, localAt = Number(st.savedAt) || 0;
+        if (!localAt || storedAt > localAt) {
+          const active = typeof record.state.active === 'string' && stored[record.state.active] != null ? record.state.active : Object.keys(stored)[0] || '';
+          st = { files: stored, active, savedAt: storedAt }; show(active);
+        }
+      }
+      st.savedAt = Number(st.savedAt) || Date.now();
+      await writeStore(JSON.parse(JSON.stringify(st)));
+    } catch {
+      // Storage API/quota failure: keep the best-effort legacy fallback available.
+      try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {}
+    }
+  })();
 })();
