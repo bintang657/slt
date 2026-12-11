@@ -22,7 +22,7 @@
   const isRow = l => /^\s*\|.+\|\s*$/.test(l);
   function md(t) {
     return OUT.post(esc(OUT.pre(t)).split(/(```[\s\S]*?(?:```|$))/).map(p => {
-      if (p.startsWith('```')) return '<pre><button class="cp" data-cp>Salin</button><code>' + p.replace(/^```\w*\n?/, '').replace(/```$/, '') + '</code></pre>';
+      if (p.startsWith('```')) return '<pre><button class="cp" data-cp>Salin</button><button class="cp ed" data-ed>Editor</button><code>' + p.replace(/^```\w*\n?/, '').replace(/```$/, '') + '</code></pre>';
       const L = p.split('\n'), o = [];
       for (let i = 0; i < L.length; i++) {
         if (isRow(L[i])) {
