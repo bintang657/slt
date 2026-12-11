@@ -17,6 +17,11 @@ assert.equal(route('jelaskan kode ini'), false, 'pertanyaan penjelasan tetap mas
 assert.equal(route('buatkan ringkasan buku'), false, 'permintaan non-coding tidak masuk Agent');
 assert.match(app, /window\.IDE\.open\(\)/, 'Agent otomatis membuka IDE');
 assert.match(app, /await applyFileLive\(ev\)/, 'perubahan Agent langsung diterapkan bertahap di IDE');
+assert.match(app, /mode === 'agent' \|\| shouldUseAgent\(text\)/, 'mode Agent dan routing coding otomatis sama-sama memakai Agent');
+const html = fs.readFileSync(require.resolve('../index.html'), 'utf8');
+assert.match(html, /data-mode="chat"[^>]*>Chat/, 'UI menyediakan mode Chat');
+assert.match(html, /data-mode="agent"[^>]*>Agent/, 'UI menyediakan mode Agent');
+assert.match(app, /localStorage\.setItem\('slate:mode'/, 'pilihan mode disimpan');
 assert.match(app, /async function applyFileLive/, 'penulisan kode terlihat bertahap');
 assert.match(app, /toast\('Slate sedang menulis ' \+ ev\.path\)/, 'langkah penulisan ditampilkan ke pengguna');
 assert.match(ide, /getFiles: \(\) => \(\{ \.\.\.st\.files \}\)/, 'IDE menyediakan workspace ke Agent');

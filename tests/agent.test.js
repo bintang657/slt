@@ -14,13 +14,24 @@ assert.equal(A.cleanPath('Dockerfile'), 'Dockerfile');
 const many = {};
 for (let i = 0; i < 100; i++) many['f' + i + '.js'] = 'x'.repeat(100);
 const ws0 = A.createWorkspace(many);
-assert.ok(Object.keys(ws0.files).length <= A.MAX_FILES, 'jumlah file dibatasi');
+assert.ok(Object.keys(ws0.files).length <= A.MAX_FILES, 'jumlah file dibatasi oleh payload praktis');
+const largeProject = {};
+for (let i = 0; i < 200; i++) largeProject['module' + i + '.js'] = 'x'.repeat(100);
+assert.equal(Object.keys(A.createWorkspace(largeProject).files).length, 200, 'workspace Agent mendukung proyek dengan ratusan file');
+const capped = A.createWorkspace({ 'large.js': 'x'.repeat(A.MAX_FILE_CHARS + 5) });
+assert.equal(capped.files['large.js'].length, A.MAX_FILE_CHARS);
+assert.ok(capped.warnings.some(x => x.includes('dipotong')), 'Agent memberi tahu bila workspace terpotong batas teknis');
 
 // list_files + read_file
 const ws = A.snapshot(A.createWorkspace({ 'index.html': '<h1>Halo</h1>', 'script.js': 'console.log(1);\n// TODO: perbaiki', 'style.css': 'body{}', 'replace.js': 'old' }));
 assert.equal(A.listFiles(ws).length, 4);
 let r = A.executeTool(ws, 'read_file', { path: 'index.html' });
 assert.equal(r.ok, true); assert.equal(r.result.content, '<h1>Halo</h1>');
+const longText = Array.from({ length: 80 }, (_, i) => 'line-' + (i + 1)).join('\n');
+const longWs = A.createWorkspace({ 'large.js': longText });
+r = A.executeTool(longWs, 'read_file', { path: 'large.js', start_line: 31, end_line: 35 });
+assert.equal(r.result.content, 'line-31\nline-32\nline-33\nline-34\nline-35', 'file panjang dapat dibaca berdasarkan rentang baris');
+assert.equal(r.result.total_lines, 80);
 r = A.executeTool(ws, 'read_file', { path: 'tidak-ada.js' });
 assert.equal(r.ok, false);
 

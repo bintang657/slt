@@ -6,10 +6,10 @@ const A = require('../lib/agent');
 const { BASE } = require('../lib/base');
 
 const hits = new Map(); // pembatas sederhana per IP (per instance server)
-const MAX_STEPS = Math.max(4, Math.min(20, Number(process.env.AGENT_MAX_STEPS) || 12));
+const MAX_STEPS = Math.max(4, Math.min(60, Number(process.env.AGENT_MAX_STEPS) || 32));
 // Hindari meminta jatah output berlebihan pada setiap langkah tool-call (Groq
 // menghitung max_tokens dalam batas TPM). Bisa dinaikkan melalui env, tetap dibatasi.
-const MAX_TOKENS = Math.max(512, Math.min(8192, Number(process.env.AGENT_MAX_TOKENS) || 4096));
+const MAX_TOKENS = Math.max(512, Math.min(8192, Number(process.env.AGENT_MAX_TOKENS) || 6000));
 
 const sse = (res, obj) => res.write('data: ' + JSON.stringify(obj) + '\n\n');
 
@@ -22,12 +22,12 @@ module.exports = async (req, res) => {
 
   const ip = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || 'x';
   const now = Date.now(), arr = (hits.get(ip) || []).filter(t => now - t < 60000);
-  if (arr.length >= 8) return res.status(429).json({ error: 'Batas laju Slate tercapai. Coba lagi sebentar.' });
+  if (arr.length >= 20) return res.status(429).json({ error: 'Batas laju Slate tercapai. Coba lagi sebentar.' });
   if (hits.size > 2000) for (const [k, v] of hits) if (!v.length || now - v[v.length - 1] > 60000) hits.delete(k);
   arr.push(now); hits.set(ip, arr);
 
   const b = req.body || {};
-  const task = String(b.task || '').trim().slice(0, 8000);
+  const task = String(b.task || '').trim().slice(0, 30000);
   if (!task) return res.status(400).json({ error: 'Tugas kosong' });
   const ws = A.snapshot(A.createWorkspace(b.files));
   const fileList = A.listFiles(ws);
@@ -52,7 +52,7 @@ module.exports = async (req, res) => {
   res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
   res.setHeader('Cache-Control', 'no-cache, no-transform');
   res.setHeader('X-Slate-Agent', '1');
-  sse(res, { type: 'start', task: task.slice(0, 200), files: fileList.length, model });
+  sse(res, { type: 'start', task: task.slice(0, 200), files: fileList.length, model, warnings: ws.warnings });
 
   const messages = [
     { role: 'system', content: BASE + '\n\n' + A.AGENT_SYSTEM },
@@ -114,7 +114,7 @@ module.exports = async (req, res) => {
           const out = A.executeTool(ws, name, args);
           if (out.fileChange) sse(res, { type: 'file', path: out.fileChange.path, action: out.fileChange.action, content: out.fileChange.action === 'delete' ? null : ws.files[out.fileChange.path] });
           sse(res, { type: 'result', step: steps, tool: name, ok: out.ok, summary: out.summary });
-          messages.push({ role: 'tool', tool_call_id: tc.id, content: JSON.stringify(out.result).slice(0, 12000) });
+          messages.push({ role: 'tool', tool_call_id: tc.id, content: JSON.stringify(out.result).slice(0, 30000) });
           if (out.finished) { finished = true; finishSummary = (out.result && out.result.summary) || ''; }
         }
         continue;
@@ -129,7 +129,7 @@ module.exports = async (req, res) => {
         if (out.fileChange) sse(res, { type: 'file', path: out.fileChange.path, action: out.fileChange.action, content: out.fileChange.action === 'delete' ? null : ws.files[out.fileChange.path] });
         sse(res, { type: 'result', step: steps, tool: act.tool, ok: out.ok, summary: out.summary });
         messages.push({ role: 'assistant', content: content.slice(0, 4000) });
-        messages.push({ role: 'user', content: 'Hasil ' + act.tool + ': ' + JSON.stringify(out.result).slice(0, 12000) + '\nLanjutkan dengan aksi berikutnya, atau panggil finish bila selesai.' });
+        messages.push({ role: 'user', content: 'Hasil ' + act.tool + ': ' + JSON.stringify(out.result).slice(0, 30000) + '\nLanjutkan dengan aksi berikutnya, atau panggil finish bila selesai.' });
         if (out.finished) { finished = true; finishSummary = (out.result && out.result.summary) || ''; }
         continue;
       }
