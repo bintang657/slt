@@ -146,7 +146,7 @@
   }
   // ---------- UI ----------
   const css = document.createElement('style');
-  css.textContent = `.ide-panel{width:min(1240px,100%)!important;height:min(860px,calc(100dvh - 28px))}
+  css.textContent = `#toast{z-index:10000}.ide-panel{width:min(1240px,100%)!important;height:min(860px,calc(100dvh - 28px))}
 .ide-panel .skills-head{padding:14px 14px 10px 20px!important;border-bottom:0;gap:10px}.ide-panel .skills-head h2{font:700 19px Sora,Onest,sans-serif!important;letter-spacing:-.03em}.ide-panel .skills-head .ic{width:36px;height:36px;font-size:18px}
 .ide-top{display:flex;align-items:center;gap:6px;padding:0 12px 10px;flex:none}
 .ide-vt{display:none;padding:3px;border-radius:999px;background:rgba(255,255,255,.08);gap:2px}
@@ -181,22 +181,12 @@
 @media(max-width:800px){.ide-panel .skills-head{padding:max(14px,env(safe-area-inset-top)) 12px 8px 16px!important}.ide-top{padding:0 8px 8px}.ide-vt{display:flex}.ide-keys{display:flex}.ide-main[data-v=pre]~.ide-keys{display:none}
 .ide-path{padding:0 6px 8px 14px}.ide-main{grid-template-columns:1fr;padding:0 8px 6px;gap:0}.ide-main[data-v=code] .ide-pv,.ide-main[data-v=pre] .ide-ed{display:none}.ide-ed,.ide-pv{border-radius:16px}
 .ide-ex{display:flex;position:absolute;z-index:6;left:8px;top:0;bottom:8px;margin:0;width:min(80%,300px);background:rgba(26,26,28,.97);box-shadow:0 24px 60px rgba(0,0,0,.6),inset 0 0 0 1px rgba(255,255,255,.1);transform:translateX(-115%);transition:transform .25s cubic-bezier(.2,.8,.2,1)}.ex .ide-ex{transform:none}.ex .ide-bd{display:block;position:absolute;inset:0;z-index:5;background:rgba(0,0,0,.4)}
-.ide-ln{width:36px;padding-right:6px}.ide-ln,.ide-hl,.ide-ta{padding-top:12px;padding-bottom:12px}}
-.ide-agent{display:none;flex:1;min-height:0;flex-direction:column;gap:10px;padding:0 12px 10px 10px}.ide-agent.on{display:flex}
-.agent-task{display:flex;gap:8px;flex:none}.agent-task textarea{flex:1;min-height:52px;max-height:120px;resize:vertical;border-radius:14px;border:1px solid rgba(255,255,255,.15);background:rgba(0,0,0,.3);outline:none;color:var(--ink);font:14px/1.5 Onest,sans-serif;padding:11px 13px}.agent-task textarea:focus{border-color:rgba(255,255,255,.55)}
-.agent-run{flex:none;width:46px;border:0;border-radius:14px;background:rgba(255,255,255,.94);color:#111112;display:grid;place-items:center;cursor:pointer}.agent-run[disabled]{background:rgba(255,255,255,.14);color:var(--mute);cursor:default}.agent-run svg{width:18px;height:18px}
-.agent-body{flex:1;min-height:0;overflow:auto;border-radius:14px;background:rgba(0,0,0,.3);box-shadow:inset 0 0 0 1px rgba(255,255,255,.08);padding:12px}
-.agent-empty{text-align:center;color:var(--mute);font-size:13px;line-height:1.7;padding:24px 10px}
-.agent-plan{margin:0 0 12px;padding:11px 13px;border-radius:12px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1)}.agent-plan b{font:600 11px Onest,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}.agent-plan ol{margin:7px 0 0;padding-left:19px;font-size:13px;line-height:1.65;color:#ebebed}
-.agent-step{display:flex;gap:10px;padding:8px 11px;border-radius:11px;margin-bottom:5px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);font-size:12.5px;line-height:1.5}.agent-step .n{flex:none;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.14);font:600 10.5px Onest,sans-serif}.agent-step .t{flex:1;min-width:0}.agent-step .t b{font-weight:600}.agent-step .t small{display:block;color:var(--mute);font-size:11.5px;margin-top:1px;word-break:break-word}.agent-step.err{border-color:rgba(255,120,110,.5)}.agent-step.err .n{background:rgba(255,120,110,.25)}.agent-step .spin{display:inline-block;width:11px;height:11px;border-radius:50%;border:2px solid rgba(255,255,255,.25);border-top-color:#fff;animation:plgspin .8s linear infinite;vertical-align:-1px;margin-right:5px}
-.agent-files{margin:12px 0 4px}.agent-files h3{font:600 11px Onest,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);margin:0 0 7px}
-.agent-file{display:flex;align-items:center;gap:9px;padding:8px 10px;border-radius:11px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);margin-bottom:5px;font-size:12.5px}.agent-file .badge{flex:none;padding:2px 8px;border-radius:999px;font:600 10px Onest,sans-serif;letter-spacing:.04em;text-transform:uppercase}.agent-file .badge.create{background:rgba(155,231,176,.2);color:#9be7b0}.agent-file .badge.edit,.agent-file .badge.write{background:rgba(143,208,255,.2);color:#8fd0ff}.agent-file .badge.delete{background:rgba(255,120,110,.2);color:#ffb4ad}.agent-file .p{flex:1;min-width:0;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.agent-file .p small{display:block;font-weight:400;color:var(--mute);font-size:11px}.agent-answer{margin-top:10px;padding:12px 13px;border-radius:12px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1);font-size:13.5px;line-height:1.65;white-space:pre-wrap;word-break:break-word}
-.ib.on{background:rgba(255,255,255,.94);color:#111112}`;
+.ide-ln{width:36px;padding-right:6px}.ide-ln,.ide-hl,.ide-ta{padding-top:12px;padding-bottom:12px}}`;
   document.head.appendChild(css);
   const layer = document.createElement('div'); layer.className = 'skills-layer'; layer.id = 'ide'; layer.setAttribute('aria-hidden', 'true');
   layer.innerHTML = `<div class="skills-panel ide-panel"><div class="skills-head"><div class="sh-copy"><h2>Code Editor</h2></div><button class="ic" id="ide-x" aria-label="Tutup">×</button></div>
 <div class="ide-top"><button class="ib" id="ide-fb" title="File" aria-label="File"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="M9.5 4.5v15"/></svg></button><div class="ide-vt" id="ide-vt"><button class="chip on" data-v="code">Kode</button><button class="chip" data-v="pre">Pratinjau</button></div>
-<div class="ide-acts"><button class="ib" id="ide-agent" title="Agent" aria-label="Agent"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M8 10l3 2-3 2M13 14h3"/></svg></button><button class="ib" id="ide-ask" title="Tanya AI" aria-label="Tanya AI"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 4.7 4.7 1.8-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8zM18 15l.8 2.2L21 18l-2.2.8L18 21l-.8-2.2L15 18l2.2-.8z"/></svg></button>
+<div class="ide-acts"><button class="ib" id="ide-ask" title="Tanya AI" aria-label="Tanya AI"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 4.7 4.7 1.8-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8zM18 15l.8 2.2L21 18l-2.2.8L18 21l-.8-2.2L15 18l2.2-.8z"/></svg></button>
 <button class="ib" id="ide-dl" title="Unduh file" aria-label="Unduh"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14"/></svg></button>
 <button class="ib" id="ide-rst" title="Reset" aria-label="Reset"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7M3 4v5h5"/></svg></button>
 <button class="ib go" id="ide-run" title="Jalankan" aria-label="Jalankan"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.5.9l10-6.5a1 1 0 0 0 0-1.8l-10-6.5A1 1 0 0 0 8 5.5z"/></svg></button></div></div>
@@ -205,7 +195,6 @@
 <div class="ide-mid"><div class="ide-path"><span class="ide-pt" id="ide-pt" title="Ubah nama"></span><button class="ib sm" id="ide-del" title="Hapus file" aria-label="Hapus file"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg></button></div>
 <div class="ide-main" id="ide-main" data-v="code"><div class="ide-ed"><pre class="ide-ln" id="ide-ln"></pre><div class="ide-wrap"><pre class="ide-hl" id="ide-hl"></pre><textarea class="ide-ta" id="ide-ta" wrap="off" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-label="Editor kode" placeholder="Workspace kosong. Klik + File untuk mulai membuat file…"></textarea></div></div>
 <div class="ide-pv"><iframe id="ide-fr" sandbox="allow-scripts allow-modals allow-forms" title="Pratinjau"></iframe><div class="ide-con" id="ide-con"></div></div></div>
-<div class="ide-agent" id="ide-agent-view"><div class="agent-task"><textarea id="agent-q" placeholder="Tulis tugas untuk Agent… mis. &quot;Buatkan halaman login&quot; atau &quot;Perbaiki error di script.js&quot;" aria-label="Tugas agent"></textarea><button class="agent-run" id="agent-run" aria-label="Jalankan agent"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.5.9l10-6.5a1 1 0 0 0 0-1.8l-10-6.5A1 1 0 0 0 8 5.5z"/></svg></button></div><div class="agent-body" id="agent-body"><div class="agent-empty">Agent bekerja langsung di file Editor ini.<br>Tulis tugas lalu tekan ▶. Perubahan bisa diterapkan langsung ke file.</div></div></div>
 <div class="ide-keys" id="ide-keys"></div></div></div></div>`;
   document.body.appendChild(layer);
   const $ = s => layer.querySelector(s), ta = $('#ide-ta'), hlEl = $('#ide-hl'), ln = $('#ide-ln'), fr = $('#ide-fr'), con = $('#ide-con'), main = $('#ide-main'), pv = $('.ide-pv'), bd = $('#ide-body');
@@ -362,119 +351,6 @@
   $('#ide-rst').title = 'Kosongkan workspace';
   $('#ide-rst').setAttribute('aria-label', 'Kosongkan workspace');
   $('#ide-rst').onclick = async () => { if (!await sdlg.confirm('Semua file di Code Editor akan dihapus.', { title: 'Kosongkan workspace?', ok: 'Kosongkan', danger: true })) return; st = { files: {}, active: '' }; show(''); run(); };
-  // ---------- Agent (langsung di Editor, tanpa panel terpisah) ----------
-  const agView = $('#ide-agent-view'), agBody = $('#agent-body'), agQ = $('#agent-q'), agRun = $('#agent-run');
-  let agOn = false, agBusy = false, agAc = null, agChanges = [];
-  const TOOL_LABEL = { list_files: 'Daftar file', read_file: 'Baca file', write_file: 'Tulis file', edit_file: 'Edit file', delete_file: 'Hapus file', search_code: 'Cari kode', analyze_file: 'Analisis file', plan: 'Buat rencana', finish: 'Selesai' };
-  const ACT_LABEL = { create: 'Baru', edit: 'Edit', write: 'Tulis', delete: 'Hapus' };
-  function agToggle(on) {
-    agOn = on;
-    agView.classList.toggle('on', on);
-    main.style.display = on ? 'none' : '';
-    $('#ide-keys').style.display = on ? 'none' : '';
-    $('#ide-agent').classList.toggle('on', on);
-    $('#ide-vt').style.display = on ? 'none' : '';
-    $('#ide-agent').setAttribute('aria-pressed', String(on));
-    if (on) setTimeout(() => agQ.focus(), 50);
-  }
-  $('#ide-agent').onclick = () => agToggle(!agOn);
-  function agStepEl(n, tool, args) {
-    const d = document.createElement('div'); d.className = 'agent-step';
-    const detail = args && args.path ? args.path : args && args.pattern ? '"' + args.pattern + '"' : args && args.chars ? args.chars + ' karakter' : '';
-    d.innerHTML = '<span class="n">' + n + '</span><div class="t"><b>' + esc(TOOL_LABEL[tool] || tool) + '</b><small><span class="spin"></span>' + esc(detail) + '</small></div>';
-    return d;
-  }
-  function agApplyChanges(changes) {
-    // Terapkan satu batch ke state Code Editor agar agent benar-benar mengubah file IDE.
-    changes.forEach(c => { if (c.action === 'delete') delete st.files[c.path]; else if (typeof c.content === 'string') st.files[c.path] = c.content; });
-    if (st.files[st.active] == null) st.active = Object.keys(st.files)[0] || '';
-    ta.value = st.active ? (st.files[st.active] || '') : ''; tree(); paint(); save(); run();
-  }
-  function agRenderChanges() {
-    const old = agBody.querySelector('.agent-files'); if (old) old.remove();
-    if (!agChanges.length) return;
-    const wrap = document.createElement('div'); wrap.className = 'agent-files';
-    wrap.innerHTML = '<h3>Perubahan langsung di Editor (' + agChanges.length + ')</h3>';
-    agChanges.forEach(c => {
-      const d = document.createElement('div'); d.className = 'agent-file';
-      const sz = c.content == null ? '' : (c.content.length < 1024 ? c.content.length + ' B' : Math.round(c.content.length / 1024) + ' KB');
-      d.innerHTML = '<span class="badge ' + esc(c.action) + '">' + esc(ACT_LABEL[c.action] || c.action) + '</span><span class="p">' + esc(c.path) + '<small>' + esc(sz) + ' · sudah diterapkan</small></span>';
-      if (c.action !== 'delete') d.title = 'Klik untuk membuka file di Editor';
-      d.onclick = () => { if (c.action === 'delete') return; st.active = c.path; show(c.path); agToggle(false); };
-      wrap.append(d);
-    });
-    agBody.append(wrap);
-  }
-  async function agRunTask(task) {
-    task = String(task || '').trim();
-    if (!task) return toast('Tulis tugas dulu');
-    if (task.length > 8000) return toast('Tugas terlalu panjang (maksimum 8.000 karakter)');
-    if (agBusy) return;
-    const names = Object.keys(st.files);
-    if (!names.length) return toast('Editor kosong — buat file dulu');
-    if (names.length > 60) return toast('Agent mendukung maksimal 60 file per tugas');
-    let total = 0;
-    for (const name of names) {
-      const content = st.files[name];
-      if (typeof content !== 'string') return toast('File ' + name + ' bukan teks');
-      if (content.length > 60000) return toast('File ' + name + ' melebihi batas Agent 60.000 karakter');
-      total += content.length;
-      if (total > 220000) return toast('Workspace melebihi batas Agent 220.000 karakter');
-    }
-    agBusy = true; agAc = new AbortController(); agChanges = [];
-    agRun.disabled = false;
-    agRun.setAttribute('aria-label', 'Hentikan Agent'); agRun.title = 'Hentikan Agent';
-    agRun.innerHTML = '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>';
-    agBody.innerHTML = '';
-    const ans = document.createElement('div'); ans.className = 'agent-answer'; ans.style.display = 'none'; agBody.append(ans);
-    let curStep = null, answerText = '';
-    try {
-      const r = await fetch('/api/agent', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: agAc.signal, body: JSON.stringify({ task, files: { ...st.files } }) });
-      if (!r.ok) { let e = ''; try { e = (await r.json()).error; } catch (_) {} throw new Error(e || 'Kode ' + r.status); }
-      const rd = r.body.getReader(), dc = new TextDecoder(); let buf = '';
-      for (;;) {
-        const { done, value } = await rd.read(); if (done) break;
-        buf += dc.decode(value, { stream: true });
-        let i;
-        while ((i = buf.indexOf('\n\n')) >= 0) {
-          const chunk = buf.slice(0, i).trim(); buf = buf.slice(i + 2);
-          if (!chunk.startsWith('data:')) continue;
-          let ev; try { ev = JSON.parse(chunk.slice(5).trim()); } catch (_) { continue; }
-          if (ev.type === 'plan' && Array.isArray(ev.steps)) {
-            const p = document.createElement('div'); p.className = 'agent-plan';
-            p.innerHTML = '<b>Rencana</b><ol>' + ev.steps.map(s => '<li>' + esc(s) + '</li>').join('') + '</ol>';
-            agBody.insertBefore(p, ans);
-          } else if (ev.type === 'step') {
-            curStep = agStepEl(ev.step, ev.tool, ev.args); agBody.insertBefore(curStep, ans);
-          } else if (ev.type === 'result') {
-            if (curStep) { curStep.classList.toggle('err', !ev.ok); curStep.querySelector('small').textContent = ev.summary || ''; curStep = null; }
-          } else if (ev.type === 'token') {
-            answerText += ev.text; ans.style.display = ''; ans.textContent = answerText;
-          } else if (ev.type === 'done') {
-            agChanges = Array.isArray(ev.changes) ? ev.changes : [];
-            if (agChanges.length) agApplyChanges(agChanges);
-            if (Array.isArray(ev.plan) && ev.plan.length && !agBody.querySelector('.agent-plan')) {
-              const p = document.createElement('div'); p.className = 'agent-plan';
-              p.innerHTML = '<b>Rencana</b><ol>' + ev.plan.map(s => '<li>' + esc(s) + '</li>').join('') + '</ol>';
-              agBody.insertBefore(p, ans);
-            }
-            agRenderChanges();
-          } else if (ev.type === 'error') throw new Error(ev.message || 'Agent gagal');
-          agBody.scrollTop = agBody.scrollHeight;
-        }
-      }
-      if (!answerText && !agChanges.length) toast('Agent selesai tanpa perubahan');
-    } catch (e) {
-      if (e.name === 'AbortError') toast('Agent dihentikan');
-      else { const d = document.createElement('div'); d.className = 'agent-step err'; d.innerHTML = '<span class="n">!</span><div class="t"><b>Gagal</b><small>' + esc(e.message) + '</small></div>'; agBody.insertBefore(d, ans); }
-    } finally {
-      agBusy = false; agRun.disabled = false;
-      agRun.setAttribute('aria-label', 'Jalankan agent'); agRun.title = 'Jalankan agent';
-      agRun.innerHTML = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.5.9l10-6.5a1 1 0 0 0 0-1.8l-10-6.5A1 1 0 0 0 8 5.5z"/></svg>';
-    }
-  }
-  agRun.onclick = () => agBusy ? agAc.abort() : agRunTask(agQ.value);
-  agQ.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); agRunTask(agQ.value); } });
   function open() { bd.classList.toggle('ex', !isMob()); layer.classList.add('open'); layer.setAttribute('aria-hidden', 'false'); show(st.active); run(); }
   function close() { layer.classList.remove('open'); layer.setAttribute('aria-hidden', 'true'); fr.srcdoc = ''; save(); }
   $('#ide-x').onclick = close; layer.addEventListener('click', e => { if (e.target === layer) close(); });
@@ -493,4 +369,34 @@
     }
     st.files[f] = code; st.active = f; open();
   });
+  // Jembatan data Code Editor untuk Agent otomatis dari halaman chat; tidak menambah UI di IDE.
+  function chooseActive(files, preferred) {
+    if (preferred && typeof files[preferred] === 'string') return preferred;
+    if (st.active && typeof files[st.active] === 'string') return st.active;
+    return Object.keys(files).find(n => n === 'index.html') || Object.keys(files).find(n => ext(n) === 'html' && !/^api\//.test(n)) || Object.keys(files)[0] || '';
+  }
+  function setWorkspaceFiles(files, preferred) {
+    st.files = files && typeof files === 'object' ? Object.fromEntries(Object.entries(files).filter(([, v]) => typeof v === 'string')) : {};
+    st.active = chooseActive(st.files, preferred);
+    show(st.active); run(); save();
+  }
+  function updateLiveFile(path, content) {
+    if (typeof path !== 'string' || typeof content !== 'string') return;
+    st.files[path] = content;
+    st.active = path;
+    ta.value = content; tree(); paint();
+  }
+  window.IDE = {
+    getFiles: () => ({ ...st.files }),
+    setFiles: setWorkspaceFiles,
+    updateLiveFile,
+    applyChange(change) {
+      if (!change || typeof change.path !== 'string') return;
+      if (change.action === 'delete') delete st.files[change.path];
+      else if (typeof change.content === 'string') st.files[change.path] = change.content;
+      st.active = chooseActive(st.files, st.active);
+      show(st.active); run(); save();
+    },
+    open
+  };
 })();

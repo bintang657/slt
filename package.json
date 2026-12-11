@@ -6,6 +6,6 @@
     "node": ">=18"
   },
   "scripts": {
-    "test": "node tests/plugins.test.js && node tests/plugins-client.test.js && node tests/agent.test.js && node tests/agent-api.test.js"
+    "test": "node tests/plugins.test.js && node tests/plugins-client.test.js && node tests/agent.test.js && node tests/agent-api.test.js && node tests/agent-routing.test.js"
   }
 }

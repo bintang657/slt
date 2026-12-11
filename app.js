@@ -133,18 +133,78 @@
     if (out && cur) { cur.m.push({ r: 'a', c: out }); save(); actions(el, out, true); }
     LQ.scan(msgs);
   }
+  const codeIntent = /\b(?:buat(?:kan)?|bikin|tulis|implementasikan|tambahkan|perbaiki|debug|refactor|ubah|modifikasi|optimalkan|generate|build|create|fix|write|add|update|edit|develop)\b/i;
+  const codeTarget = /\b(?:kode|code|coding|program|aplikasi|app|website|web|landing\s?page|halaman|html|css|javascript|typescript|python|node(?:\.js)?|script|fungsi|function|api|proyek|project|file|bug|error|kalkulator|calculator|todo|dashboard|login|form|database|bot|ui|ux|tampilan|komponen|component|fitur|game|portfolio|widget|tema)\b/i;
+  function shouldUseAgent(text) { return codeIntent.test(text) && codeTarget.test(text); }
+  const AGENT_TOOL = { plan: 'Menyusun rencana', list_files: 'Memeriksa file', read_file: 'Membaca kode', write_file: 'Menulis kode', edit_file: 'Mengubah kode', delete_file: 'Menghapus file', search_code: 'Mencari kode', analyze_file: 'Memeriksa hasil', finish: 'Menyelesaikan tugas' };
+  const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
+  async function applyFileLive(change) {
+    if (change.action === 'delete' || typeof change.content !== 'string') return window.IDE.applyChange(change);
+    const content = change.content, frames = Math.min(32, Math.max(1, Math.ceil(content.length / 320)));
+    window.IDE.updateLiveFile(change.path, '');
+    for (let i = 1; i <= frames; i++) {
+      window.IDE.updateLiveFile(change.path, content.slice(0, Math.ceil(content.length * i / frames)));
+      if (i < frames) await pause(24);
+    }
+    window.IDE.applyChange(change);
+  }
+  async function askAgent(task) {
+    const el = bubble('a', '<div class="think">Slate menyiapkan pekerjaan di Code Editor…</div><div class="dots"><span></span><span></span><span></span></div>');
+    FX.dots(el); busy = true; document.body.classList.add('busy'); ac = new AbortController();
+    let out = '', status = 'Slate sedang mengerjakan kode di Code Editor…';
+    const draw = text => { el.innerHTML = md(text || ('`' + status + '`')); msgs.scrollTop = msgs.scrollHeight; };
+    try {
+      if (!window.IDE) throw new Error('Code Editor belum siap. Muat ulang halaman lalu coba lagi.');
+      window.IDE.open();
+      const files = window.IDE.getFiles();
+      const r = await fetch('/api/agent', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ac.signal, body: JSON.stringify({ task, files }) });
+      if (!r.ok) { let e = ''; try { e = (await r.json()).error; } catch (_) {} throw new Error(e || 'Kode ' + r.status); }
+      const rd = r.body.getReader(), dc = new TextDecoder(); let buf = '';
+      for (;;) {
+        const { done, value } = await rd.read(); if (done) break;
+        buf += dc.decode(value, { stream: true }); let i;
+        while ((i = buf.indexOf('\n\n')) >= 0) {
+          const chunk = buf.slice(0, i).trim(); buf = buf.slice(i + 2);
+          if (!chunk.startsWith('data:')) continue;
+          let ev; try { ev = JSON.parse(chunk.slice(5).trim()); } catch (_) { continue; }
+          if (ev.type === 'step') { status = (AGENT_TOOL[ev.tool] || 'Mengerjakan') + (ev.args && ev.args.path ? ': ' + ev.args.path : '…'); toast('Slate · ' + status); if (!out) draw('`' + status + '`'); }
+          else if (ev.type === 'file') { status = 'Sedang menulis ' + ev.path + '…'; toast('Slate sedang menulis ' + ev.path); if (!out) draw('`' + status + '`'); await applyFileLive(ev); }
+          else if (ev.type === 'token') { out += ev.text || ''; draw(out); }
+          else if (ev.type === 'done') {
+            const changes = Array.isArray(ev.changes) ? ev.changes : [];
+            changes.forEach(c => window.IDE.applyChange(c));
+            const primary = changes.find(c => /\.html?$/i.test(c.path)) || changes[0];
+            window.IDE.setFiles(window.IDE.getFiles(), primary && primary.path);
+            window.IDE.open();
+          } else if (ev.type === 'error') throw new Error(ev.message || 'Agent gagal');
+        }
+      }
+      if (!out) out = 'Tugas selesai. Hasil kode sudah dibuka di Code Editor.';
+      draw(out);
+    } catch (e) {
+      if (e.name === 'AbortError') { out = out || 'Agent dihentikan. Perubahan yang sudah dibuat tetap ada di Code Editor.'; draw(out); }
+      else { out = 'Gagal: ' + e.message; draw(out); toast(e.message); }
+    } finally {
+      busy = false; document.body.classList.remove('busy');
+      if (out && cur) { cur.m.push({ r: 'a', c: out }); save(); actions(el, out, true); }
+      LQ.scan(msgs);
+    }
+  }
+
   function send(text) {
     text = (text || '').trim(); if (busy) return;
     if (text.length > 30000) toast('Pesan sangat panjang: bagian tengahnya akan dipotong. Lampirkan sebagai file bila perlu.');
     const st = ATT.state(); if (st.loading) return toast('Tunggu, file masih dibaca\u2026');
     if (!text && !st.ok) { if (st.bad) toast('File gagal dibaca'); return; }
     const files = ATT.take(); if (ATT.imgCount(files) > 4) toast('Hanya 4 gambar pertama yang dibaca');
+    // Tugas coding otomatis dikerjakan Agent dan hasilnya masuk ke Code Editor.
+    const useAgent = shouldUseAgent(text) && files.length === 0;
     if (!cur) { cur = { id: Date.now(), t: (text || (files[0] && files[0].name) || 'Lampiran').slice(0, 40), m: [] }; chats.unshift(cur); }
     else if (!cur.m.length) cur.t = (text || (files[0] && files[0].name) || 'Lampiran').slice(0, 40); // chat kosong hasil edit pesan pertama: judul ikut diperbarui
     if (!cur.m.length) view.classList.remove('fresh');
     msgs.querySelector('.empty')?.remove(); $('#exs').innerHTML = ''; $('#ttl').textContent = cur.t;
     $$('.acts [data-last]').forEach(b => b.remove());
-    const um = { r: 'user', c: text }; if (files.length) um.f = files; cur.m.push(um); save(); bubble('user', ATT.fl(files) + esc(text)); q.value = ''; q.style.height = ''; FX.send(); list(); ask();
+    const um = { r: 'user', c: text }; if (files.length) um.f = files; if (useAgent) um.agent = true; cur.m.push(um); save(); bubble('user', ATT.fl(files) + esc(text)); q.value = ''; q.style.height = ''; FX.send(); list(); useAgent ? askAgent(text) : ask();
   }
 
 
@@ -176,7 +236,7 @@
       const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'slate-' + (g.seed || Date.now()) + '.' + ext; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); toast('Gambar diunduh');
     } catch (e) { toast('Tekan lama gambar untuk menyimpan'); }
   }
-  function regen() { if (busy || !cur) return; const l = cur.m.at(-1); if (l && l.r !== 'user') cur.m.pop(); msgs.lastElementChild?.remove(); save(); ask(); }
+  function regen() { if (busy || !cur) return; const l = cur.m.at(-1); if (l && l.r !== 'user') cur.m.pop(); msgs.lastElementChild?.remove(); save(); const u = cur.m.at(-1); u && u.agent ? askAgent(u.c) : ask(); }
 
   function editLast() {
     if (busy || !cur) return;
