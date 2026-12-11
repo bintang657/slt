@@ -347,7 +347,7 @@
   $('#ide-x').onclick = close; layer.addEventListener('click', e => { if (e.target === layer) close(); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && layer.classList.contains('open')) close(); });
   // Tombol di sidebar
-  const sk = document.getElementById('skill-nav');
+  const sk = document.getElementById('nc2');
   if (sk) { const b = document.createElement('button'); b.className = sk.className; b.id = 'ide-nav'; b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m8 7-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></svg>Code'; b.onclick = open; sk.after(b); }
   // Tombol "Editor" pada blok kode di chat
   document.addEventListener('click', e => {

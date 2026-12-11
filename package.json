@@ -6,7 +6,6 @@
     "node": ">=18"
   },
   "scripts": {
-    "test": "node tests/skills.test.js && node tests/catalog.test.js && node tests/plugins.test.js && node tests/plugins-client.test.js",
-    "build:catalog": "node tools/build-catalog.js"
+    "test": "node tests/plugins.test.js && node tests/plugins-client.test.js"
   }
 }
