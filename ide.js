@@ -279,9 +279,10 @@
     const c = JSON.stringify(code).replace(/</g, '\\u003c');
     return '<!DOCTYPE html><meta charset=utf-8><body style="margin:0;min-height:100vh;display:grid;place-content:center;background:#0b0b0b;color:#a3a3a3;font:14px system-ui">Python · lihat konsol<script src="https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js"><\/script><script>(async()=>{const s=(t,m)=>parent.postMessage({__ide:1,t,m:String(m)},"*");try{if(typeof loadPyodide!=="function")throw new Error("Gagal memuat Python (periksa koneksi internet)");s("log","Memuat Python (pertama kali butuh beberapa detik)…");const py=await loadPyodide();py.setStdout({batched:m=>s("log",m)});py.setStderr({batched:m=>s("err",m)});await py.runPythonAsync(' + c + ');s("log","✓ selesai")}catch(e){s("err",String(e.message||e))}})()<\/script>';
   }
-  const WEBL = { html: 1, css: 1, js: 1, json: 1 };
-  const hasHtml = () => Object.keys(st.files).some(n => /^html?$/.test(ext(n)));
-  const kind = () => { const l = lg(st.active); if (l === 'md') return 'md'; if (ext(st.active) === 'svg') return 'svg'; if (l === 'py') return 'py'; if (WEBL[l] || hasHtml()) return 'web'; return 'note'; };
+  const WEBL = { html: 1, css: 1, js: 1 };
+  // Only browser-runnable frontend files activate the web preview. Other files
+  // (especially SQL/Python/backend files) must not accidentally show index.html.
+  const kind = () => { const l = lg(st.active); if (l === 'md') return 'md'; if (ext(st.active) === 'svg') return 'svg'; if (l === 'py') return 'py'; if (WEBL[l]) return 'web'; return 'note'; };
   const noteMsg = () => kind() === 'py' ? 'Tekan ▶ untuk menjalankan Python' : 'Bahasa ' + (NM[lg(st.active)] || ext(st.active).toUpperCase()) + ' belum bisa dijalankan di browser. File tetap bisa diedit, diwarnai sintaksnya, diunduh, atau ditanyakan ke Slate lewat ✦.';
   function run() {
     cons = []; con.innerHTML = ''; const k = kind(), F = st.files[st.active] || ''; lastK = k;

@@ -29,6 +29,8 @@ assert.match(html, /lib\/project\.js"><\/script>/, 'workspace backup validator l
 assert.match(ide, /indexedDB\.open\('slate-workspace'/, 'workspace persistence uses asynchronous IndexedDB');
 assert.match(ide, /id="ide-import"[\s\S]*id="ide-export"/, 'workspace supports restore and backup');
 assert.match(ide, /const norm = \(base, src\)/, 'preview resolves nested frontend asset paths');
+assert.match(ide, /const WEBL = \{ html: 1, css: 1, js: 1 \}/, 'only frontend files activate the browser preview');
+assert.doesNotMatch(ide, /WEBL\[l\] \|\| hasHtml\(\)/, 'SQL files do not accidentally preview unrelated HTML');
 assert.match(ide, /v\.length > 240000/, 'large files skip expensive syntax highlighting');
 assert.match(ide, /sandbox="allow-scripts allow-modals allow-forms"/, 'preview remains isolated without same-origin access');
 assert.doesNotMatch(html, /data-mode="agent"|mode-select|mode-help/, 'tidak menambahkan kembali pilihan mode Agent');
