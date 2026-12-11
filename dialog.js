@@ -6,7 +6,7 @@
 .dg-card b{display:block;font:700 18px Sora,sans-serif;margin-bottom:6px}.dg-card p{margin:0;font-size:14.5px;line-height:1.6;color:var(--mute);white-space:pre-wrap;word-break:break-word}
 .dg-in{display:block;width:100%;box-sizing:border-box;margin-top:14px;border:0;outline:0;border-radius:16px;background:rgba(255,255,255,.1);box-shadow:inset 0 1px 1px rgba(255,255,255,.2);padding:13px 16px;font:15px Onest,sans-serif;color:var(--ink)}.dg-in:focus{background:rgba(255,255,255,.16)}
 .dg-err{min-height:18px;margin-top:8px;font-size:12.5px;color:#ffb4ad}.dg-act{display:flex;gap:10px;justify-content:flex-end;margin-top:14px}
-.dg-act button{border:0;cursor:pointer;border-radius:999px;padding:11px 20px;font:600 14px Onest,sans-serif;color:#fff;background:var(--ctl);box-shadow:var(--rim)}.dg-act .ok{background:rgba(255,255,255,.94);color:#12143a}.dg-act .ok.bad{background:#ff8a80}`;
+.dg-act button{border:0;cursor:pointer;border-radius:999px;padding:11px 20px;font:600 14px Onest,sans-serif;color:#fff;background:var(--ctl);box-shadow:var(--rim)}.dg-act .ok{background:rgba(255,255,255,.94);color:#111112}.dg-act .ok.bad{background:#ff8a80}`;
   document.head.appendChild(css);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const queue = []; let busy = false;

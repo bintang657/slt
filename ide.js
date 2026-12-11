@@ -3,7 +3,7 @@
   const KEY = 'slate_ide', ext = n => (n.split('/').pop().split('.').pop() || '').toLowerCase();
   const DEF = {
     'index.html': '<!DOCTYPE html>\n<html lang="id">\n<head>\n  <meta charset="utf-8">\n  <meta name="viewport" content="width=device-width,initial-scale=1">\n  <link rel="stylesheet" href="style.css">\n</head>\n<body>\n  <h1>Halo, Slate</h1>\n  <button id="btn">Panggil API</button>\n  <pre id="out"></pre>\n  <script src="script.js"></script>\n</body>\n</html>\n',
-    'style.css': 'body {\n  margin: 0;\n  min-height: 100vh;\n  display: grid;\n  place-content: center;\n  gap: 14px;\n  text-align: center;\n  font-family: system-ui, sans-serif;\n  background: #0b0b12;\n  color: #fff;\n}\nbutton {\n  padding: 12px 24px;\n  border: 0;\n  border-radius: 99px;\n  font-size: 16px;\n}\npre {\n  margin: 0;\n  text-align: left;\n  color: #9be7b0;\n}\n',
+    'style.css': 'body {\n  margin: 0;\n  min-height: 100vh;\n  display: grid;\n  place-content: center;\n  gap: 14px;\n  text-align: center;\n  font-family: system-ui, sans-serif;\n  background: #0b0b0b;\n  color: #fff;\n}\nbutton {\n  padding: 12px 24px;\n  border: 0;\n  border-radius: 99px;\n  font-size: 16px;\n}\npre {\n  margin: 0;\n  text-align: left;\n  color: #9be7b0;\n}\n',
     'script.js': 'const btn = document.getElementById("btn");\nconst out = document.getElementById("out");\n\nbtn.onclick = async () => {\n  const res = await fetch("/api/hello?nama=Slate");\n  out.textContent = JSON.stringify(await res.json(), null, 2);\n};\n',
     'api/hello.js': '// Backend gaya Vercel: dipanggil lewat fetch("/api/hello")\nmodule.exports = (req, res) => {\n  const nama = req.query.nama || "dunia";\n  res.status(200).json({\n    pesan: "Halo, " + nama + "!",\n    waktu: new Date().toISOString()\n  });\n};\n'
   };
@@ -146,11 +146,11 @@
 .ide-panel .skills-head{padding:14px 14px 10px 20px!important;border-bottom:0;gap:10px}.ide-panel .skills-head h2{font:700 19px Sora,Onest,sans-serif!important;letter-spacing:-.03em}.ide-panel .skills-head .ic{width:36px;height:36px;font-size:18px}
 .ide-top{display:flex;align-items:center;gap:6px;padding:0 12px 10px;flex:none}
 .ide-vt{display:none;padding:3px;border-radius:999px;background:rgba(255,255,255,.08);gap:2px}
-.ide-vt .chip{border:0;background:none;color:var(--mute);padding:6px 14px;border-radius:999px;font:500 13px Onest,sans-serif;cursor:pointer;box-shadow:none!important}.ide-vt .chip:not(.on){background:none!important}.ide-vt .chip.on{background:rgba(255,255,255,.94);color:#12143a;font-weight:600}
+.ide-vt .chip{border:0;background:none;color:var(--mute);padding:6px 14px;border-radius:999px;font:500 13px Onest,sans-serif;cursor:pointer;box-shadow:none!important}.ide-vt .chip:not(.on){background:none!important}.ide-vt .chip.on{background:rgba(255,255,255,.94);color:#111112;font-weight:600}
 .ide-acts{margin-left:auto;display:flex;align-items:center;gap:2px}
 .ib{border:0;background:none;color:var(--mute);height:36px;min-width:36px;padding:0;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;transition:background .15s,color .15s}
 .ib svg{width:18px;height:18px;flex:none}.ib:hover{background:rgba(255,255,255,.1);color:#fff}.ib:active{background:rgba(255,255,255,.16)}
-.ib.go{background:rgba(255,255,255,.94);color:#12143a;margin-left:4px}.ib.go:hover{background:#fff;color:#12143a}
+.ib.go{background:rgba(255,255,255,.94);color:#111112;margin-left:4px}.ib.go:hover{background:#fff;color:#111112}
 .ib.sm{height:30px;min-width:30px}.ib.sm svg{width:16px;height:16px}
 .ide-body{position:relative;flex:1;min-height:0;display:flex}
 .ide-ex{display:none;flex-direction:column;flex:none;width:214px;margin:0 2px 10px 12px;border-radius:18px;background:rgba(0,0,0,.3);box-shadow:inset 0 0 0 1px rgba(255,255,255,.08);overflow:hidden}.ex .ide-ex{display:flex}
@@ -167,8 +167,8 @@
 .ide-ln,.ide-hl,.ide-ta{margin:0;border:0;padding:14px 12px;font:13px/1.65 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;tab-size:2;white-space:pre;letter-spacing:0}
 .ide-ln{flex:none;width:44px;box-sizing:border-box;text-align:right;color:var(--mute);overflow:hidden;padding-left:4px;padding-right:8px;user-select:none;opacity:.45}
 .ide-wrap{position:relative;flex:1;min-width:0}.ide-hl,.ide-ta{position:absolute;inset:0;width:100%;height:100%;box-sizing:border-box}
-.ide-hl{overflow:hidden;pointer-events:none;color:#e8eaf6}.ide-ta{background:transparent;-webkit-text-fill-color:transparent;color:transparent;caret-color:#fff;resize:none;outline:0;overflow:auto}.ide-ta::selection{background:rgba(120,140,255,.45)}
-.ixc{color:#7d8399;font-style:italic}.ixs{color:#9be7b0}.ixk{color:#c9b6ff}.ixn{color:#ffcf8a}.ixt{color:#8fd0ff}.ixa{color:#ffb3c7}.ixp{color:#8fd0ff}.ixf{color:#82b1ff}.ixy{color:#7fe3d0}
+.ide-hl{overflow:hidden;pointer-events:none;color:#eeeeee}.ide-ta{background:transparent;-webkit-text-fill-color:transparent;color:transparent;caret-color:#fff;resize:none;outline:0;overflow:auto}.ide-ta::selection{background:rgba(255,255,255,.3)}
+.ixc{color:#8a8a8a;font-style:italic}.ixs{color:#9be7b0}.ixk{color:#c9b6ff}.ixn{color:#ffcf8a}.ixt{color:#8fd0ff}.ixa{color:#ffb3c7}.ixp{color:#8fd0ff}.ixf{color:#82b1ff}.ixy{color:#7fe3d0}
 .ide-pv iframe{flex:1;min-height:0;width:100%;border:0;background:#fff}.ide-con{flex:none;height:96px;overflow:auto;padding:8px 14px;font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;color:var(--mute);border-top:1px solid rgba(255,255,255,.1);background:rgba(0,0,0,.5);white-space:pre-wrap;word-break:break-word}.ide-con:empty{display:none}.ide-con .e{color:#ff9a90}.ide-con .w{color:#ffd166}
 .ide-pv.big iframe{flex:.7}.ide-pv.big .ide-con{flex:1;height:auto;min-height:96px}
 .ide-keys{display:none;gap:6px;padding:2px 12px calc(10px + env(safe-area-inset-bottom));overflow-x:auto;flex:none;scrollbar-width:none}.ide-keys::-webkit-scrollbar{display:none}
@@ -176,7 +176,7 @@
 .cp.ed{right:62px}
 @media(max-width:800px){.ide-panel .skills-head{padding:max(14px,env(safe-area-inset-top)) 12px 8px 16px!important}.ide-top{padding:0 8px 8px}.ide-vt{display:flex}.ide-keys{display:flex}.ide-main[data-v=pre]~.ide-keys{display:none}
 .ide-path{padding:0 6px 8px 14px}.ide-main{grid-template-columns:1fr;padding:0 8px 6px;gap:0}.ide-main[data-v=code] .ide-pv,.ide-main[data-v=pre] .ide-ed{display:none}.ide-ed,.ide-pv{border-radius:16px}
-.ide-ex{display:flex;position:absolute;z-index:6;left:8px;top:0;bottom:8px;margin:0;width:min(80%,300px);background:rgba(16,17,28,.97);box-shadow:0 24px 60px rgba(0,0,0,.6),inset 0 0 0 1px rgba(255,255,255,.1);transform:translateX(-115%);transition:transform .25s cubic-bezier(.2,.8,.2,1)}.ex .ide-ex{transform:none}.ex .ide-bd{display:block;position:absolute;inset:0;z-index:5;background:rgba(0,0,0,.4)}
+.ide-ex{display:flex;position:absolute;z-index:6;left:8px;top:0;bottom:8px;margin:0;width:min(80%,300px);background:rgba(26,26,28,.97);box-shadow:0 24px 60px rgba(0,0,0,.6),inset 0 0 0 1px rgba(255,255,255,.1);transform:translateX(-115%);transition:transform .25s cubic-bezier(.2,.8,.2,1)}.ex .ide-ex{transform:none}.ex .ide-bd{display:block;position:absolute;inset:0;z-index:5;background:rgba(0,0,0,.4)}
 .ide-ln{width:36px;padding-right:6px}.ide-ln,.ide-hl,.ide-ta{padding-top:12px;padding-bottom:12px}}`;
   document.head.appendChild(css);
   const layer = document.createElement('div'); layer.className = 'skills-layer'; layer.id = 'ide'; layer.setAttribute('aria-hidden', 'true');
@@ -217,7 +217,7 @@
   }
   function clog(t, m) { cons.push([t, m]); if (cons.length > 80) cons.shift(); con.innerHTML = cons.map(c => '<div class="' + (c[0] === 'err' ? 'e' : c[0] === 'warn' ? 'w' : '') + '">' + (c[0] === 'err' ? '✕ ' : '› ') + esc(c[1]) + '</div>').join(''); con.scrollTop = 1e9; }
   // ---------- Pratinjau per bahasa ----------
-  const note = msg => '<!DOCTYPE html><meta charset=utf-8><body style="margin:0;min-height:100vh;display:grid;place-content:center;padding:28px;box-sizing:border-box;text-align:center;background:#0b0b12;color:#9aa0b8;font:14px/1.6 system-ui,sans-serif">' + esc(msg);
+  const note = msg => '<!DOCTYPE html><meta charset=utf-8><body style="margin:0;min-height:100vh;display:grid;place-content:center;padding:28px;box-sizing:border-box;text-align:center;background:#0b0b0b;color:#a3a3a3;font:14px/1.6 system-ui,sans-serif">' + esc(msg);
   function mdHtml(src) {
     const inl = t => t.replace(/`([^`\n]+)`/g, '<code>$1</code>').replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>').replace(/(^|[^*])\*([^*\n]+)\*/g, '$1<i>$2</i>').replace(/\[([^\]\n]+)\]\((https?:[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
     return esc(src).split(/(```[\s\S]*?(?:```|(?![\s\S])))/).map(p => {
@@ -233,11 +233,11 @@
       }).join('');
     }).join('');
   }
-  const mdDoc = src => '<!DOCTYPE html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><style>body{margin:0;padding:18px 20px;background:#0b0b12;color:#e8eaf6;font:15px/1.7 system-ui,sans-serif}h1,h2,h3{line-height:1.25}a{color:#8fd0ff}code{background:rgba(255,255,255,.1);padding:2px 6px;border-radius:6px;font-size:.9em}pre{background:rgba(255,255,255,.07);padding:12px 14px;border-radius:12px;overflow:auto}pre code{background:none;padding:0}blockquote{margin:0;padding-left:14px;border-left:3px solid #556;color:#aab}hr{border:0;border-top:1px solid #334}</style><body>' + mdHtml(src);
+  const mdDoc = src => '<!DOCTYPE html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><style>body{margin:0;padding:18px 20px;background:#0b0b0b;color:#eeeeee;font:15px/1.7 system-ui,sans-serif}h1,h2,h3{line-height:1.25}a{color:#8fd0ff}code{background:rgba(255,255,255,.1);padding:2px 6px;border-radius:6px;font-size:.9em}pre{background:rgba(255,255,255,.07);padding:12px 14px;border-radius:12px;overflow:auto}pre code{background:none;padding:0}blockquote{margin:0;padding-left:14px;border-left:3px solid #555;color:#aaa}hr{border:0;border-top:1px solid #333}</style><body>' + mdHtml(src);
   const svgDoc = src => '<!DOCTYPE html><meta charset=utf-8><body style="margin:0;display:grid;place-items:center;min-height:100vh;background:#fff">' + src;
   function pyDoc(code) {
     const c = JSON.stringify(code).replace(/</g, '\\u003c');
-    return '<!DOCTYPE html><meta charset=utf-8><body style="margin:0;min-height:100vh;display:grid;place-content:center;background:#0b0b12;color:#9aa0b8;font:14px system-ui">Python · lihat konsol<script src="https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js"><\/script><script>(async()=>{const s=(t,m)=>parent.postMessage({__ide:1,t,m:String(m)},"*");try{if(typeof loadPyodide!=="function")throw new Error("Gagal memuat Python (periksa koneksi internet)");s("log","Memuat Python (pertama kali butuh beberapa detik)…");const py=await loadPyodide();py.setStdout({batched:m=>s("log",m)});py.setStderr({batched:m=>s("err",m)});await py.runPythonAsync(' + c + ');s("log","✓ selesai")}catch(e){s("err",String(e.message||e))}})()<\/script>';
+    return '<!DOCTYPE html><meta charset=utf-8><body style="margin:0;min-height:100vh;display:grid;place-content:center;background:#0b0b0b;color:#a3a3a3;font:14px system-ui">Python · lihat konsol<script src="https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js"><\/script><script>(async()=>{const s=(t,m)=>parent.postMessage({__ide:1,t,m:String(m)},"*");try{if(typeof loadPyodide!=="function")throw new Error("Gagal memuat Python (periksa koneksi internet)");s("log","Memuat Python (pertama kali butuh beberapa detik)…");const py=await loadPyodide();py.setStdout({batched:m=>s("log",m)});py.setStderr({batched:m=>s("err",m)});await py.runPythonAsync(' + c + ');s("log","✓ selesai")}catch(e){s("err",String(e.message||e))}})()<\/script>';
   }
   const WEBL = { html: 1, css: 1, js: 1, json: 1 };
   const hasHtml = () => Object.keys(st.files).some(n => /^html?$/.test(ext(n)));
