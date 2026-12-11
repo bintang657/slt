@@ -66,7 +66,7 @@ module.exports = async (req, res) => {
   const _mt = (await require('../lib/store').get()).maint;
   if (_mt && _mt.mode === 'on') return res.status(503).json({ error: 'Sedang maintenance. ' + (_mt.msg || 'Coba lagi nanti.') });
   const key = process.env.GROQ_API_KEY;
-  if (!key) return res.status(500).json({ error: 'GROQ_API_KEY belum diatur di Vercel' });
+  if (!key) return res.status(500).json({ error: 'Slate belum siap menerima pesan. Coba lagi nanti.' });
 
   const ip = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || 'x';
   const now = Date.now(), arr = (hits.get(ip) || []).filter(t => now - t < 60000);
@@ -181,10 +181,10 @@ module.exports = async (req, res) => {
     if (r.ok && sc < 1) { shrink = sc; shrinkUntil = Date.now() + 600000; }
     if (!r.ok) {
       let d = ''; try { d = ((await r.json()).error || {}).message || ''; } catch (e) {}
-      const em = r.status === 413 ? 'Lampiran terlalu besar untuk model. Coba file yang lebih kecil atau kirim bagian tertentu saja.'
-        : r.status === 429 ? 'Server Slate sedang sibuk'
-        : images.length && (r.status === 404 || (r.status === 400 && /model/i.test(d))) ? 'Tidak ada model gambar yang bisa dipakai di akun Groq kamu. Isi GROQ_VISION_MODEL di Vercel dengan model gambar yang aktif lalu redeploy.' + (d ? ' (' + d.slice(0, 100) + ')' : '')
-        : 'Layanan AI menolak permintaan (' + r.status + ')' + (d ? ': ' + d.slice(0, 140) : '');
+      const em = r.status === 413 ? 'File terlalu besar. Coba kirim file yang lebih kecil atau bagian tertentu saja.'
+        : r.status === 429 ? 'Slate sedang sibuk. Coba lagi sebentar.'
+        : images.length && (r.status === 404 || (r.status === 400 && /model/i.test(d))) ? 'Slate belum bisa membaca gambar saat ini. Coba gambar lain atau kirim keterangannya dalam teks.'
+        : 'Slate belum bisa memproses permintaan. Coba lagi sebentar.';
       return res.status(502).json({ error: em });
     }
     res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
@@ -193,6 +193,6 @@ module.exports = async (req, res) => {
     for await (const chunk of r.body) res.write(chunk);
     res.end();
   } catch (e) {
-    if (!res.headersSent) res.status(500).json({ error: 'Gagal menghubungi layanan AI' }); else res.end();
+    if (!res.headersSent) res.status(500).json({ error: 'Slate sedang mengalami kendala. Coba lagi sebentar.' }); else res.end();
   }
 };

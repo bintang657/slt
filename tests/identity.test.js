@@ -1,0 +1,13 @@
+'use strict';
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const base = require('../lib/base').BASE;
+const api = fs.readFileSync(require.resolve('../api/chat.js'), 'utf8');
+const ide = fs.readFileSync(require.resolve('../ide.js'), 'utf8');
+assert.match(base, /Identitasmu hanya Slate/);
+assert.match(base, /jawab singkat dan natural: "Aku Slate\."/);
+assert.match(base, /Jangan memperkenalkan diri sebagai asisten lain/);
+assert.doesNotMatch(base, /ChatGPT|OpenAI|GPT-/);
+assert.doesNotMatch(api, /Layanan AI menolak|Gagal menghubungi layanan AI|akun Groq kamu/);
+assert.match(ide, /ditanyakan ke Slate lewat/);
+console.log('Slate identity and copy tests passed');

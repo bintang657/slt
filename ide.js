@@ -248,7 +248,7 @@
   const WEBL = { html: 1, css: 1, js: 1, json: 1 };
   const hasHtml = () => Object.keys(st.files).some(n => /^html?$/.test(ext(n)));
   const kind = () => { const l = lg(st.active); if (l === 'md') return 'md'; if (ext(st.active) === 'svg') return 'svg'; if (l === 'py') return 'py'; if (WEBL[l] || hasHtml()) return 'web'; return 'note'; };
-  const noteMsg = () => kind() === 'py' ? 'Tekan ▶ untuk menjalankan Python' : 'Bahasa ' + (NM[lg(st.active)] || ext(st.active).toUpperCase()) + ' belum bisa dijalankan di browser. File tetap bisa diedit, diwarnai sintaksnya, diunduh, atau dikirim ke AI lewat ✦.';
+  const noteMsg = () => kind() === 'py' ? 'Tekan ▶ untuk menjalankan Python' : 'Bahasa ' + (NM[lg(st.active)] || ext(st.active).toUpperCase()) + ' belum bisa dijalankan di browser. File tetap bisa diedit, diwarnai sintaksnya, diunduh, atau ditanyakan ke Slate lewat ✦.';
   function run() {
     cons = []; con.innerHTML = ''; const k = kind(), F = st.files[st.active] || ''; lastK = k;
     pv.classList.toggle('big', k === 'py' || k === 'note');
