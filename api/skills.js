@@ -1,6 +1,7 @@
 // Public UI catalog intentionally masks source skill names and repository details.
-const lib = require('../lib/skills');
 const catalog = require('../skills/catalog.json');
+let lib = null; // 2,4 MB skill hanya dimuat bila katalog prebuilt tidak ada
+const getLib = () => lib || (lib = require('../lib/skills'));
 
 function frontmatterDescription(content) {
   const text = String(content || '');
@@ -61,7 +62,11 @@ function iconFor(id) {
 let cached = null; // katalog dihitung sekali per instance server, bukan di tiap request
 function buildAll() {
   if (cached) return cached;
-  const raw = lib.SKILLS.map(skill => {
+  try { cached = require('../skills/ui-catalog.json'); return cached; } catch (_) {} // dibuat oleh tools/build-catalog.js
+  return (cached = compute());
+}
+function compute() {
+  const raw = getLib().SKILLS.map(skill => {
     const desc = descriptionsFor(skill.id, frontmatterDescription(skill.content) || skill.description);
     return { id: skill.id, description_id: desc.id, description_en: desc.en, icon: iconFor(skill.id) };
   });
@@ -76,8 +81,7 @@ function buildAll() {
     description_en: s.description_en, icon: s.icon,
     _k: (s.description_id + ' ' + s.description_en).toLowerCase()
   }));
-  cached = { all, bundled: raw.length, external: extras.length };
-  return cached;
+  return { all, bundled: raw.length, external: extras.length };
 }
 
 module.exports = (req, res) => {
@@ -85,8 +89,10 @@ module.exports = (req, res) => {
   const q = String(req.query && req.query.q || '').trim().toLowerCase().slice(0, 100);
   const { all, bundled, external } = buildAll();
   const items = (q ? all.filter(s => s.label.toLowerCase().includes(q) || s._k.includes(q)) : all)
-    .map(({ _k, ...s }) => s);
+    .map(({ _k, description, ...s }) => s);
   res.setHeader('Cache-Control', 'public, max-age=300, stale-while-revalidate=600');
   res.setHeader('X-Content-Type-Options', 'nosniff');
   return res.status(200).json({ total: all.length, count: items.length, bundledCount: bundled, externalCount: external, skills: items.slice(0, 1000) });
 };
+
+module.exports.compute = compute;
