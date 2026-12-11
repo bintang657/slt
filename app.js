@@ -6,7 +6,8 @@
   const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
   const q = $('#q'), msgs = $('#msgs'), view = $('#view');
   const KEY = 'slate:v2';
-  let chats = [], cur = null, mode = 'kode', ac = null, busy = false;
+  let chats = [], cur = null, mode = 'chat', ac = null, busy = false;
+  try { mode = localStorage.getItem('slate:mode') === 'agent' ? 'agent' : 'chat'; } catch (_) {}
   try { chats = JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (e) { chats = []; }
   // buang entri rusak/kosong agar satu data korup tidak mematikan seluruh aplikasi saat dibuka
   chats = (Array.isArray(chats) ? chats : []).filter(c => c && c.id != null && typeof c.t === 'string' && Array.isArray(c.m))
@@ -173,7 +174,8 @@
           const chunk = buf.slice(0, i).trim(); buf = buf.slice(i + 2);
           if (!chunk.startsWith('data:')) continue;
           let ev; try { ev = JSON.parse(chunk.slice(5).trim()); } catch (_) { continue; }
-          if (ev.type === 'step') { status = (AGENT_TOOL[ev.tool] || 'Mengerjakan') + (ev.args && ev.args.path ? ': ' + ev.args.path : '…'); toast('Slate · ' + status); if (!out) draw('`' + status + '`'); }
+          if (ev.type === 'start' && Array.isArray(ev.warnings) && ev.warnings.length) toast('Perhatian workspace: ' + ev.warnings.join(' '));
+          else if (ev.type === 'step') { status = (AGENT_TOOL[ev.tool] || 'Mengerjakan') + (ev.args && ev.args.path ? ': ' + ev.args.path : '…'); toast('Slate · ' + status); if (!out) draw('`' + status + '`'); }
           else if (ev.type === 'file') { status = 'Sedang menulis ' + ev.path + '…'; toast('Slate sedang menulis ' + ev.path); if (!out) draw('`' + status + '`'); await applyFileLive(ev); }
           else if (ev.type === 'token') { out += ev.text || ''; draw(out); }
           else if (ev.type === 'done') {
@@ -197,14 +199,27 @@
     }
   }
 
+  function setMode(next) {
+    mode = next === 'agent' ? 'agent' : 'chat';
+    try { localStorage.setItem('slate:mode', mode); } catch (_) {}
+    $$('.mode-choice').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === mode)));
+    const help = $('#mode-help');
+    if (help) help.textContent = mode === 'agent'
+      ? 'Agent mengubah file langsung di Code Editor. Proyek besar didukung; batas teknis model dan layanan tetap berlaku.'
+      : 'Diskusi dan tanya jawab. Permintaan coding otomatis dialihkan ke Agent.';
+  }
   function send(text) {
     text = (text || '').trim(); if (busy) return;
     if (text.length > 30000) toast('Pesan sangat panjang: bagian tengahnya akan dipotong. Lampirkan sebagai file bila perlu.');
     const st = ATT.state(); if (st.loading) return toast('Tunggu, file masih dibaca\u2026');
     if (!text && !st.ok) { if (st.bad) toast('File gagal dibaca'); return; }
     const files = ATT.take(); if (ATT.imgCount(files) > 4) toast('Hanya 4 gambar pertama yang dibaca');
-    // Tugas coding otomatis dikerjakan Agent dan hasilnya masuk ke Code Editor.
-    const useAgent = shouldUseAgent(text) && files.length === 0;
+    // Chat otomatis mengalihkan permintaan coding; Agent selalu mengerjakan lewat Code Editor.
+    // Lampiran memakai Chat karena Agent bekerja langsung pada workspace editor.
+    const wantsAgent = mode === 'agent' || shouldUseAgent(text);
+    const useAgent = wantsAgent && files.length === 0;
+    if (wantsAgent && files.length) toast('Lampiran dikirim lewat Chat. Untuk Agent, gunakan file di Code Editor.');
+    else if (mode === 'chat' && shouldUseAgent(text)) toast('Permintaan coding dialihkan ke Agent dan Code Editor dibuka.');
     if (!cur) { cur = { id: Date.now(), t: (text || (files[0] && files[0].name) || 'Lampiran').slice(0, 40), m: [] }; chats.unshift(cur); }
     else if (!cur.m.length) cur.t = (text || (files[0] && files[0].name) || 'Lampiran').slice(0, 40); // chat kosong hasil edit pesan pertama: judul ikut diperbarui
     if (!cur.m.length) view.classList.remove('fresh');
@@ -255,6 +270,8 @@
     const text = cur.t + '\n\n' + cur.m.map(x => (x.r === 'user' ? 'Saya: ' : 'Slate: ') + (x.f && x.f.length ? '[' + x.f.map(f => f.name).join(', ') + '] ' : '') + x.c).join('\n\n');
     if (navigator.share) navigator.share({ title: cur.t, text }).catch(() => {}); else copy(text).then(() => toast('Percakapan tersalin'));
   }
+  setMode(mode);
+  $('.mode-select').onclick = e => { const b = e.target.closest('[data-mode]'); if (b && !busy) setMode(b.dataset.mode); };
   q.oninput = () => { q.style.height = 'auto'; q.style.height = Math.min(q.scrollHeight, 220) + 'px'; };
   q.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && innerWidth > 760) { e.preventDefault(); send(q.value); } };
   $('#go').onclick = () => busy ? ac.abort() : send(q.value);

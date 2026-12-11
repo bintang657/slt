@@ -78,10 +78,10 @@ global.fetch = async (_url, options) => {
   assert.ok(emptyEvents.some(e => e.type === 'file' && e.path === 'index.html' && e.content === '<h1>Proyek baru</h1>'), 'file baru dikirim live ke Code Editor');
   assert.ok(emptyEvents.some(e => e.type === 'done'), 'agent menyelesaikan tugas dari workspace kosong');
 
-  // Uji rate limit milik Slate (8 request/menit) pada response HTTP JSON.
+  // Uji batas pengaman lokal yang dinaikkan (20 request/menit) pada response HTTP JSON.
   const localReq = { ...req, body: { task: '', files: {} } };
   const jsonRes = () => ({ setHeader() {}, on() {}, write() {}, end() {}, status(code) { this.statusCode = code; return this; }, json(body) { this.body = body; return this; } });
-  for (let i = 0; i < 7; i++) await handler(localReq, jsonRes()); // total 8 termasuk request pertama di atas
+  for (let i = 0; i < 19; i++) await handler(localReq, jsonRes()); // total 20 termasuk request pertama di atas
   const limitedRes = jsonRes();
   await handler(localReq, limitedRes);
   assert.equal(limitedRes.statusCode, 429);
