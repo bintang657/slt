@@ -135,6 +135,8 @@
   }
   function send(text) {
     text = (text || '').trim(); if (busy) return;
+    // Mode Agent (agent.js): tugas dikerjakan agen multi-step di /api/agent, bukan chat biasa.
+    if (window.AGENT && AGENT.isAgentMode()) { AGENT.open(); AGENT.run(text || q.value); q.value = ''; q.style.height = ''; return; }
     if (text.length > 30000) toast('Pesan sangat panjang: bagian tengahnya akan dipotong. Lampirkan sebagai file bila perlu.');
     const st = ATT.state(); if (st.loading) return toast('Tunggu, file masih dibaca\u2026');
     if (!text && !st.ok) { if (st.bad) toast('File gagal dibaca'); return; }

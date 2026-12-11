@@ -1,7 +1,7 @@
 {
   "headers": [
     {
-      "source": "/(index.html|app.js|fx.js|files.js|outfile.js|plugins.js|notice.js|ide.js|dialog.js|manifest.json)",
+      "source": "/(index.html|app.js|fx.js|files.js|outfile.js|plugins.js|agent.js|notice.js|ide.js|dialog.js|manifest.json)",
       "headers": [
         {
           "key": "Cache-Control",
@@ -31,6 +31,9 @@
   "functions": {
     "api/chat.js": {
       "maxDuration": 60
+    },
+    "api/agent.js": {
+      "maxDuration": 120
     },
     "api/plugins.js": {
       "maxDuration": 30

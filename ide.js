@@ -360,4 +360,16 @@
     }
     st.files[f] = code; st.active = f; open();
   });
+  // API untuk Agent (agent.js): baca/tulis file workspace langsung dari Editor.
+  window.IDE = {
+    getFiles: () => ({ ...st.files }),
+    setFiles: (files, active) => {
+      st.files = { ...files };
+      if (active && st.files[active] != null) st.active = active;
+      else if (st.files[st.active] == null) st.active = Object.keys(st.files)[0] || 'index.html';
+      save(); show(st.active); run();
+    },
+    getActive: () => st.active,
+    open
+  };
 })();
