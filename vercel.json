@@ -1,7 +1,7 @@
 {
   "headers": [
     {
-      "source": "/(index.html|app.js|fx.js|files.js|outfile.js|plugins.js|notice.js|ide.js|dialog.js|manifest.json)",
+      "source": "/(index.html|app.js|fx.js|files.js|outfile.js|plugins.js|notice.js|ide.js|dialog.js|manifest.json|lib/project.js)",
       "headers": [
         {
           "key": "Cache-Control",
