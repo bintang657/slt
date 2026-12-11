@@ -30,7 +30,7 @@ module.exports = async (req, res) => {
   const fileList = A.listFiles(ws);
   if (!fileList.length) return res.status(400).json({ error: 'Workspace kosong. Buka Code Editor dan buat file dulu, atau lampirkan file kode.' });
 
-  const model = process.env.GROQ_AGENT_MODEL || process.env.GROQ_MODEL || 'openai/gpt-oss-120b';
+  const model = process.env.GROQ_AGENT_MODEL || process.env.GROQ_MODEL || 'openai/gpt-oss-20b';
   const fallbackModel = model !== 'openai/gpt-oss-20b' ? 'openai/gpt-oss-20b' : null;
 
   const up = new AbortController();

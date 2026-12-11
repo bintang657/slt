@@ -17,8 +17,8 @@ const ws0 = A.createWorkspace(many);
 assert.ok(Object.keys(ws0.files).length <= A.MAX_FILES, 'jumlah file dibatasi');
 
 // list_files + read_file
-const ws = A.snapshot(A.createWorkspace({ 'index.html': '<h1>Halo</h1>', 'script.js': 'console.log(1);\n// TODO: perbaiki', 'style.css': 'body{}' }));
-assert.equal(A.listFiles(ws).length, 3);
+const ws = A.snapshot(A.createWorkspace({ 'index.html': '<h1>Halo</h1>', 'script.js': 'console.log(1);\n// TODO: perbaiki', 'style.css': 'body{}', 'replace.js': 'old' }));
+assert.equal(A.listFiles(ws).length, 4);
 let r = A.executeTool(ws, 'read_file', { path: 'index.html' });
 assert.equal(r.ok, true); assert.equal(r.result.content, '<h1>Halo</h1>');
 r = A.executeTool(ws, 'read_file', { path: 'tidak-ada.js' });
@@ -63,9 +63,14 @@ r = A.executeTool(ws, 'delete_file', { path: 'dup.js' });
 assert.equal(r.ok, true);
 r = A.executeTool(ws, 'delete_file', { path: 'index.html' });
 assert.equal(r.ok, true);
+r = A.executeTool(ws, 'delete_file', { path: 'replace.js' });
+assert.equal(r.ok, true);
+r = A.executeTool(ws, 'write_file', { path: 'replace.js', content: 'replacement' });
+assert.equal(r.ok, true);
 const changes = A.changesForClient(ws);
 assert.ok(changes.some(c => c.path === 'baru.js' && c.content === 'const x = 2;'), 'perubahan write terkirim');
 assert.ok(changes.some(c => c.path === 'index.html' && c.action === 'delete'), 'perubahan delete terkirim');
+assert.ok(changes.some(c => c.path === 'replace.js' && c.action === 'write' && c.content === 'replacement'), 'hapus-lalu-buat lagi tetap menjadi file hasil');
 assert.ok(!changes.some(c => c.path === 'dup.js'), 'buat-lalu-hapus tidak terkirim');
 assert.ok(!changes.some(c => c.path === 'style.css'), 'file tak diubah tidak terkirim');
 
