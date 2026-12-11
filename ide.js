@@ -13,7 +13,7 @@
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} };
   const deb = (f, ms) => { let t; return () => { clearTimeout(t); t = setTimeout(f, ms); }; };
   const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-  const sp = (c, m) => '<span class="h' + c + '">' + m + '</span>';
+  const sp = (c, m) => '<span class="ix' + c + '">' + m + '</span>';
   const KW = 'const|let|var|function|return|if|else|for|while|do|new|class|extends|import|export|from|default|async|await|try|catch|finally|throw|switch|case|break|continue|typeof|instanceof|of|in|this|true|false|null|undefined';
   const RX = {
     js: [new RegExp('(\\/\\/[^\\n]*|\\/\\*[\\s\\S]*?\\*\\/)|("(?:\\\\.|[^"\\\\\\n])*"|\'(?:\\\\.|[^\'\\\\\\n])*\'|`(?:\\\\.|[^`\\\\])*`)|\\b(' + KW + ')\\b|\\b(\\d+\\.?\\d*)\\b', 'g'), ['c', 's', 'k', 'n']],
@@ -47,7 +47,7 @@
 .ide-ln{flex:none;width:46px;box-sizing:border-box;text-align:right;color:var(--mute);overflow:hidden;padding-left:4px;padding-right:8px;user-select:none;opacity:.7}
 .ide-wrap{position:relative;flex:1;min-width:0}.ide-hl,.ide-ta{position:absolute;inset:0;width:100%;height:100%;box-sizing:border-box}
 .ide-hl{overflow:hidden;pointer-events:none;color:#e8eaf6}.ide-ta{background:transparent;-webkit-text-fill-color:transparent;color:transparent;caret-color:#fff;resize:none;outline:0;overflow:auto}.ide-ta::selection{background:rgba(120,140,255,.45)}
-.hc{color:#7d8399;font-style:italic}.hs{color:#9be7b0}.hk{color:#c9b6ff}.hn{color:#ffcf8a}.ht{color:#8fd0ff}.ha{color:#ffb3c7}.hp{color:#8fd0ff}
+.ixc{color:#7d8399;font-style:italic}.ixs{color:#9be7b0}.ixk{color:#c9b6ff}.ixn{color:#ffcf8a}.ixt{color:#8fd0ff}.ixa{color:#ffb3c7}.ixp{color:#8fd0ff}
 .ide-pv iframe{flex:1;min-height:0;width:100%;border:0;background:#fff}.ide-con{flex:none;height:96px;overflow:auto;padding:8px 12px;font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;color:var(--mute);border-top:1px solid rgba(255,255,255,.12);background:rgba(0,0,0,.5);white-space:pre-wrap;word-break:break-word}.ide-con .e{color:#ff9a90}.ide-con .w{color:#ffd166}
 .ide-vt{display:none}.ide-keys .chip{min-width:38px;text-align:center;font-family:ui-monospace,Menlo,monospace!important}
 .cp.ed{right:62px}.skills-bulk.on{background:rgba(255,255,255,.94);color:#12143a}
@@ -104,14 +104,15 @@
   $('#ide-keys').onclick = e => { const b = e.target.closest('[data-k]'); if (b) { const k = KEYS[+b.dataset.k]; ins(k[1], k[2]); } };
   $('#ide-tabs').onclick = e => { const b = e.target.closest('[data-f]'); if (b) show(b.dataset.f); };
   $('#ide-vt').onclick = e => { const b = e.target.closest('[data-v]'); if (!b) return; main.dataset.v = b.dataset.v; $('#ide-vt').querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c === b)); if (b.dataset.v === 'pre') run(); };
-  $('#ide-add').onclick = () => {
-    const n = (prompt('Nama file (mis. app.js, tema.css, halaman.html):') || '').trim();
-    if (!n) return; if (!/^[\w.-]{1,40}\.(html|css|js|json|txt)$/i.test(n)) return toast('Nama tidak valid (pakai .html .css .js .json .txt)');
-    if (st.files[n] != null) return toast('File sudah ada'); st.files[n] = ''; show(n); ta.focus();
+  $('#ide-add').onclick = async () => {
+    const n = await sdlg.prompt('Gunakan ekstensi .html .css .js .json atau .txt', { title: 'File baru', placeholder: 'mis. app.js atau tema.css', ok: 'Buat', maxlength: 40,
+      validate: v => { v = v.trim(); return !/^[\w.-]{1,40}\.(html|css|js|json|txt)$/i.test(v) ? 'Nama tidak valid' : st.files[v] != null ? 'File sudah ada' : ''; } });
+    if (n == null) return; st.files[n.trim()] = ''; show(n.trim()); ta.focus();
   };
-  $('#ide-del').onclick = () => {
+  $('#ide-del').onclick = async () => {
     if (Object.keys(st.files).length < 2) return toast('Minimal satu file');
-    if (!confirm('Hapus ' + st.active + '?')) return; delete st.files[st.active]; show(Object.keys(st.files)[0]); run();
+    if (!await sdlg.confirm('File ' + st.active + ' akan dihapus dari editor.', { title: 'Hapus file?', ok: 'Hapus', danger: true })) return;
+    delete st.files[st.active]; show(Object.keys(st.files)[0]); run();
   };
   $('#ide-dl').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([ta.value], { type: 'text/plain' })); a.download = st.active; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); };
   $('#ide-ask').onclick = () => {
@@ -120,7 +121,7 @@
   };
   $('#ide-live').onclick = e => { live = !live; e.currentTarget.textContent = 'Live: ' + (live ? 'ON' : 'OFF'); e.currentTarget.classList.toggle('on', live); if (live) run(); };
   $('#ide-run').onclick = () => { run(); if (matchMedia('(max-width:800px)').matches) $('#ide-vt [data-v=pre]').click(); };
-  $('#ide-rst').onclick = () => { if (!confirm('Kembalikan editor ke contoh awal? Semua file akan diganti.')) return; st = { files: { ...DEF }, active: 'index.html' }; show('index.html'); run(); };
+  $('#ide-rst').onclick = async () => { if (!await sdlg.confirm('Semua file akan diganti dengan contoh awal.', { title: 'Reset editor?', ok: 'Reset', danger: true })) return; st = { files: { ...DEF }, active: 'index.html' }; show('index.html'); run(); };
   function open() { layer.classList.add('open'); layer.setAttribute('aria-hidden', 'false'); show(st.active); run(); }
   function close() { layer.classList.remove('open'); layer.setAttribute('aria-hidden', 'true'); fr.srcdoc = ''; save(); }
   $('#ide-x').onclick = close; layer.addEventListener('click', e => { if (e.target === layer) close(); });
