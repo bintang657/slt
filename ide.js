@@ -1,10 +1,11 @@
 /* Slate · Code Editor — edit & jalankan HTML/CSS/JS secara real time (tanpa library luar) */
 (() => {
-  const KEY = 'slate_ide', ext = n => (n.split('.').pop() || '').toLowerCase();
+  const KEY = 'slate_ide', ext = n => (n.split('/').pop().split('.').pop() || '').toLowerCase();
   const DEF = {
-    'index.html': '<!DOCTYPE html>\n<html lang="id">\n<head>\n  <meta charset="utf-8">\n  <meta name="viewport" content="width=device-width,initial-scale=1">\n  <link rel="stylesheet" href="style.css">\n</head>\n<body>\n  <h1>Halo, Slate</h1>\n  <button id="btn">Klik: 0</button>\n  <script src="script.js"></script>\n</body>\n</html>\n',
-    'style.css': 'body {\n  margin: 0;\n  min-height: 100vh;\n  display: grid;\n  place-content: center;\n  gap: 14px;\n  text-align: center;\n  font-family: system-ui, sans-serif;\n  background: #0b0b12;\n  color: #fff;\n}\nbutton {\n  padding: 12px 24px;\n  border: 0;\n  border-radius: 99px;\n  font-size: 16px;\n}\n',
-    'script.js': 'let n = 0;\nbtn.onclick = () => {\n  btn.textContent = "Klik: " + ++n;\n  console.log("klik", n);\n};\n'
+    'index.html': '<!DOCTYPE html>\n<html lang="id">\n<head>\n  <meta charset="utf-8">\n  <meta name="viewport" content="width=device-width,initial-scale=1">\n  <link rel="stylesheet" href="style.css">\n</head>\n<body>\n  <h1>Halo, Slate</h1>\n  <button id="btn">Panggil API</button>\n  <pre id="out"></pre>\n  <script src="script.js"></script>\n</body>\n</html>\n',
+    'style.css': 'body {\n  margin: 0;\n  min-height: 100vh;\n  display: grid;\n  place-content: center;\n  gap: 14px;\n  text-align: center;\n  font-family: system-ui, sans-serif;\n  background: #0b0b12;\n  color: #fff;\n}\nbutton {\n  padding: 12px 24px;\n  border: 0;\n  border-radius: 99px;\n  font-size: 16px;\n}\npre {\n  margin: 0;\n  text-align: left;\n  color: #9be7b0;\n}\n',
+    'script.js': 'const btn = document.getElementById("btn");\nconst out = document.getElementById("out");\n\nbtn.onclick = async () => {\n  const res = await fetch("/api/hello?nama=Slate");\n  out.textContent = JSON.stringify(await res.json(), null, 2);\n};\n',
+    'api/hello.js': '// Backend gaya Vercel: dipanggil lewat fetch("/api/hello")\nmodule.exports = (req, res) => {\n  const nama = req.query.nama || "dunia";\n  res.status(200).json({\n    pesan: "Halo, " + nama + "!",\n    waktu: new Date().toISOString()\n  });\n};\n'
   };
   let st = null; try { st = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch {}
   if (!st || !st.files || !Object.keys(st.files).length) st = { files: { ...DEF }, active: 'index.html' };
@@ -97,78 +98,121 @@
     return out + esc(text.slice(last));
   }
   const BOOT = '<script>(()=>{const s=(t,a)=>parent.postMessage({__ide:1,t,m:a.map(x=>{try{return typeof x==="object"?JSON.stringify(x):String(x)}catch{return String(x)}}).join(" ")},"*");["log","info","warn","error"].forEach(k=>{const o=console[k];console[k]=(...a)=>{s(k==="warn"?"warn":k==="error"?"err":"log",a);o.apply(console,a)}});addEventListener("error",e=>s("err",[e.message+" (baris "+e.lineno+")"]));addEventListener("unhandledrejection",e=>s("err",[String(e.reason)]))})()<\/script>';
+  function apiShim() {
+    const R = window.__API || {}, of = window.fetch.bind(window);
+    window.fetch = async (u, o) => {
+      o = o || {}; let url;
+      try { url = new URL(typeof u === 'string' ? u : (u && u.url) || String(u), 'http://app.local/'); } catch (e) { return of(u, o); }
+      if (url.host !== 'app.local' || !/^\/api(\/|$)/.test(url.pathname)) return of(u, o);
+      const p = url.pathname.replace(/\/+$/, ''), key = p.slice(1), code = R[key + '.js'] != null ? R[key + '.js'] : R[key + '/index.js'];
+      const J = (b, s) => new Response(JSON.stringify(b), { status: s, headers: { 'content-type': 'application/json' } });
+      if (code == null) return J({ error: 'Tidak ditemukan: ' + p }, 404);
+      const method = (o.method || (u && u.method) || 'GET').toUpperCase(), q = {}; url.searchParams.forEach((v, k) => { q[k] = v; });
+      let body = o.body; if (typeof body === 'string') { try { body = JSON.parse(body); } catch (e) {} }
+      let status = 200, ctype = 'application/json', out = '', fin = false, done; const wait = new Promise(r => { done = r; });
+      const end = () => { fin = true; done(); };
+      const res = {
+        status(c) { status = c; return res; }, setHeader(k, v) { if (/^content-type$/i.test(k)) ctype = v; return res; },
+        json(x) { ctype = 'application/json'; out = JSON.stringify(x); end(); return res; },
+        send(x) { if (x !== null && typeof x === 'object') { ctype = 'application/json'; out = JSON.stringify(x); } else out = x == null ? '' : String(x); end(); return res; },
+        end(x) { if (x != null) out = String(x); end(); return res; }
+      };
+      const req = { method, query: q, body, headers: Object.assign({}, o.headers || {}), url: p + url.search };
+      const m = { exports: {} };
+      try {
+        new Function('module', 'exports', 'require', 'process', code.replace(/export\s+default\s+/, 'module.exports = '))(m, m.exports, n => { throw new Error("require('" + n + "') tidak tersedia di pratinjau"); }, { env: {} });
+        const h = typeof m.exports === 'function' ? m.exports : m.exports && m.exports.default;
+        if (typeof h !== 'function') throw new Error(key + '.js harus mengekspor fungsi (req, res)');
+        await h(req, res); if (!fin) end(); await wait;
+      } catch (e) { console.error('API ' + p + ': ' + (e && e.message || e)); return J({ error: String(e && e.message || e) }, 500); }
+      console.log(method + ' ' + p + ' → ' + status);
+      return new Response(status === 204 ? null : out, { status, headers: { 'content-type': ctype } });
+    };
+  }
   function build() {
-    const F = st.files, hn = F['index.html'] != null ? 'index.html' : Object.keys(F).find(n => ext(n) === 'html');
+    const F = st.files, hn = F['index.html'] != null ? 'index.html' : Object.keys(F).find(n => ext(n) === 'html' && !/^api\//.test(n)), norm = n => n.replace(/^(?:\.?\/)+/, '');
     let h = hn ? F[hn] : '<!DOCTYPE html><html><body></body></html>', used = {};
-    h = h.replace(/<link[^>]*href=["']([^"']+)["'][^>]*>/gi, (m, n) => F[n] != null && ext(n) === 'css' ? (used[n] = 1, '<style>' + F[n] + '</style>') : m);
-    h = h.replace(/<script([^>]*)src=["']([^"']+)["']([^>]*)><\/script>/gi, (m, a, n) => F[n] != null && ext(n) === 'js' ? (used[n] = 1, '<script>' + F[n].replace(/<\/script/gi, '<\\/script') + '<\/script>') : m);
-    let extra = '';
-    Object.keys(F).forEach(n => { if (used[n] || h.includes(n)) return; if (ext(n) === 'css') extra += '<style>' + F[n] + '</style>'; else if (ext(n) === 'js') extra += '<script>' + F[n].replace(/<\/script/gi, '<\\/script') + '<\/script>'; });
+    h = h.replace(/<link[^>]*href=["']([^"']+)["'][^>]*>/gi, (m, n) => { const k = norm(n); return F[k] != null && ext(k) === 'css' ? (used[k] = 1, '<style>' + F[k] + '</style>') : m; });
+    h = h.replace(/<script([^>]*)src=["']([^"']+)["']([^>]*)><\/script>/gi, (m, a, n) => { const k = norm(n); return F[k] != null && ext(k) === 'js' ? (used[k] = 1, '<script>' + F[k].replace(/<\/script/gi, '<\\/script') + '<\/script>') : m; });
+    let extra = '', api = {};
+    Object.keys(F).forEach(n => { if (/^api\/.+\.m?js$/.test(n)) { api[n] = F[n]; return; } if (used[n] || h.includes(n)) return; if (ext(n) === 'css') extra += '<style>' + F[n] + '</style>'; else if (ext(n) === 'js') extra += '<script>' + F[n].replace(/<\/script/gi, '<\\/script') + '<\/script>'; });
     if (extra) h = /<\/body>/i.test(h) ? h.replace(/<\/body>/i, m => extra + m) : h + extra;
-    return /<head[^>]*>/i.test(h) ? h.replace(/<head[^>]*>/i, m => m + BOOT) : BOOT + h;
+    const pre = BOOT + (Object.keys(api).length ? '<script>window.__API=' + JSON.stringify(api).replace(/</g, '\\u003c') + ';(' + apiShim.toString() + ')()<\/script>' : '');
+    return /<head[^>]*>/i.test(h) ? h.replace(/<head[^>]*>/i, m => m + pre) : pre + h;
   }
   // ---------- UI ----------
   const css = document.createElement('style');
   css.textContent = `.ide-panel{width:min(1240px,100%)!important;height:min(860px,calc(100dvh - 28px))}
 .ide-panel .skills-head{padding:14px 14px 10px 20px!important;border-bottom:0;gap:10px}.ide-panel .skills-head h2{font:700 19px Sora,Onest,sans-serif!important;letter-spacing:-.03em}.ide-panel .skills-head .ic{width:36px;height:36px;font-size:18px}
-.ide-top{display:flex;align-items:center;gap:8px;padding:0 12px 8px 16px;flex:none}
+.ide-top{display:flex;align-items:center;gap:6px;padding:0 12px 10px;flex:none}
 .ide-vt{display:none;padding:3px;border-radius:999px;background:rgba(255,255,255,.08);gap:2px}
-.ide-vt .chip{border:0;background:none;color:var(--mute);padding:6px 14px;border-radius:999px;font:500 13px Onest,sans-serif;cursor:pointer}.ide-vt .chip{box-shadow:none!important}.ide-vt .chip:not(.on){background:none!important}.ide-vt .chip.on{background:rgba(255,255,255,.94);color:#12143a;font-weight:600}
+.ide-vt .chip{border:0;background:none;color:var(--mute);padding:6px 14px;border-radius:999px;font:500 13px Onest,sans-serif;cursor:pointer;box-shadow:none!important}.ide-vt .chip:not(.on){background:none!important}.ide-vt .chip.on{background:rgba(255,255,255,.94);color:#12143a;font-weight:600}
 .ide-acts{margin-left:auto;display:flex;align-items:center;gap:2px}
-.ib{border:0;background:none;color:var(--mute);height:36px;min-width:36px;padding:0;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;gap:7px;cursor:pointer;font:500 12.5px Onest,sans-serif;transition:background .15s,color .15s}
+.ib{border:0;background:none;color:var(--mute);height:36px;min-width:36px;padding:0;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;transition:background .15s,color .15s}
 .ib svg{width:18px;height:18px;flex:none}.ib:hover{background:rgba(255,255,255,.1);color:#fff}.ib:active{background:rgba(255,255,255,.16)}
-.ib.live{padding:0 11px}.ib.live::before{content:"";width:7px;height:7px;border-radius:50%;background:#7a7f95;transition:.2s}.ib.live.on{color:#fff}.ib.live.on::before{background:#6ee7a0;box-shadow:0 0 8px #6ee7a0}
 .ib.go{background:rgba(255,255,255,.94);color:#12143a;margin-left:4px}.ib.go:hover{background:#fff;color:#12143a}
-.ide-files{display:flex;align-items:center;gap:4px;padding:0 12px 8px 16px;overflow-x:auto;flex:none;scrollbar-width:none}.ide-files::-webkit-scrollbar{display:none}#ide-tabs{display:contents}
-.ft{flex:none;display:inline-flex;align-items:center;gap:6px;border:0;background:none;color:var(--mute);padding:7px 12px;border-radius:11px;font:500 13px Onest,sans-serif;cursor:pointer;white-space:nowrap}.ft:hover{background:rgba(255,255,255,.07);color:#fff}
-.ft.on{background:rgba(255,255,255,.13);color:#fff;font-weight:600}.ft.add{padding:7px 11px;font-size:17px;line-height:1}
-.ft .fx{width:16px;height:16px;border-radius:50%;display:grid;place-items:center;font-size:12px;line-height:1;opacity:.6;margin-right:-4px}.ft .fx:hover{opacity:1;background:rgba(255,255,255,.18)}
-.ide-main{flex:1;min-height:0;display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:0 12px 6px}
+.ib.sm{height:30px;min-width:30px}.ib.sm svg{width:16px;height:16px}
+.ide-body{position:relative;flex:1;min-height:0;display:flex}
+.ide-ex{display:none;flex-direction:column;flex:none;width:214px;margin:0 2px 10px 12px;border-radius:18px;background:rgba(0,0,0,.3);box-shadow:inset 0 0 0 1px rgba(255,255,255,.08);overflow:hidden}.ex .ide-ex{display:flex}
+.ide-exh{display:flex;align-items:center;justify-content:space-between;padding:8px 6px 2px 16px;font:600 12px Onest,sans-serif;color:var(--mute);letter-spacing:.06em;text-transform:uppercase}
+.ide-tree{flex:1;overflow:auto;padding:4px 8px 10px;scrollbar-width:thin}
+.tr{display:flex;align-items:center;gap:6px;width:100%;border:0;background:none;color:var(--mute);padding:8px 10px 8px calc(10px + var(--d)*14px);border-radius:10px;font:500 13.5px Onest,sans-serif;text-align:left;cursor:pointer;white-space:nowrap;overflow:hidden}.tr span{overflow:hidden;text-overflow:ellipsis}
+.tr:hover{background:rgba(255,255,255,.07);color:#fff}.tr.on{background:rgba(255,255,255,.13);color:#fff;font-weight:600}.tr.dir{color:rgba(255,255,255,.88)}.tr svg{width:14px;height:14px;flex:none;transition:transform .15s}.tr.dir.c svg{transform:rotate(-90deg)}.hd .tr:not(.dir){padding-left:calc(30px + var(--d)*14px)}
+.ide-bd{display:none}
+.ide-mid{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column}
+.ide-path{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 10px 8px 14px;flex:none;min-height:30px}
+.ide-pt{font:600 13.5px Onest,sans-serif;color:#fff;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ide-pt i{font-style:normal;font-weight:500;color:var(--mute)}
+.ide-main{flex:1;min-height:0;display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:0 12px 10px 10px}
 .ide-ed,.ide-pv{min-width:0;min-height:0;border-radius:18px;background:rgba(0,0,0,.4);box-shadow:inset 0 0 0 1px rgba(255,255,255,.08);overflow:hidden;display:flex}.ide-ed{flex-direction:row}.ide-pv{flex-direction:column;background:rgba(255,255,255,.04)}
 .ide-ln,.ide-hl,.ide-ta{margin:0;border:0;padding:14px 12px;font:13px/1.65 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;tab-size:2;white-space:pre;letter-spacing:0}
 .ide-ln{flex:none;width:44px;box-sizing:border-box;text-align:right;color:var(--mute);overflow:hidden;padding-left:4px;padding-right:8px;user-select:none;opacity:.45}
 .ide-wrap{position:relative;flex:1;min-width:0}.ide-hl,.ide-ta{position:absolute;inset:0;width:100%;height:100%;box-sizing:border-box}
 .ide-hl{overflow:hidden;pointer-events:none;color:#e8eaf6}.ide-ta{background:transparent;-webkit-text-fill-color:transparent;color:transparent;caret-color:#fff;resize:none;outline:0;overflow:auto}.ide-ta::selection{background:rgba(120,140,255,.45)}
 .ixc{color:#7d8399;font-style:italic}.ixs{color:#9be7b0}.ixk{color:#c9b6ff}.ixn{color:#ffcf8a}.ixt{color:#8fd0ff}.ixa{color:#ffb3c7}.ixp{color:#8fd0ff}.ixf{color:#82b1ff}.ixy{color:#7fe3d0}
-.ide-pv iframe{flex:1;min-height:0;width:100%;border:0;background:#fff}.ide-con{flex:none;height:84px;overflow:auto;padding:8px 14px;font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;color:var(--mute);border-top:1px solid rgba(255,255,255,.1);background:rgba(0,0,0,.5);white-space:pre-wrap;word-break:break-word}.ide-con:empty::before{content:"Konsol";opacity:.4}.ide-con .e{color:#ff9a90}.ide-con .w{color:#ffd166}
+.ide-pv iframe{flex:1;min-height:0;width:100%;border:0;background:#fff}.ide-con{flex:none;height:96px;overflow:auto;padding:8px 14px;font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;color:var(--mute);border-top:1px solid rgba(255,255,255,.1);background:rgba(0,0,0,.5);white-space:pre-wrap;word-break:break-word}.ide-con:empty{display:none}.ide-con .e{color:#ff9a90}.ide-con .w{color:#ffd166}
+.ide-pv.big iframe{flex:.7}.ide-pv.big .ide-con{flex:1;height:auto;min-height:96px}
 .ide-keys{display:none;gap:6px;padding:2px 12px calc(10px + env(safe-area-inset-bottom));overflow-x:auto;flex:none;scrollbar-width:none}.ide-keys::-webkit-scrollbar{display:none}
 .ide-keys .k{flex:none;min-width:40px;height:38px;padding:0 10px;border:0;border-radius:11px;background:rgba(255,255,255,.1);color:var(--ink);font:500 16px ui-monospace,Menlo,monospace;cursor:pointer}.ide-keys .k:active{background:rgba(255,255,255,.24)}
-.ide-sb{display:flex;justify-content:space-between;gap:12px;padding:6px 20px 10px;font:500 11.5px Onest,sans-serif;color:var(--mute);flex:none;opacity:.85}
-.ide-pv.big iframe{flex:.7}.ide-pv.big .ide-con{flex:1;height:auto;min-height:96px}
 .cp.ed{right:62px}
-@media(max-width:800px){.ide-sb{padding:4px 16px 6px}.ide-panel .skills-head{padding:max(14px,env(safe-area-inset-top)) 12px 8px 16px!important}.ide-top{padding:0 8px 6px 12px}.ide-files{padding:0 8px 6px 12px}.ide-vt{display:flex}.ide-keys{display:flex}.ide-main[data-v=pre]~.ide-keys{display:none}
-.ide-main{grid-template-columns:1fr;padding:0 8px 4px;gap:0}.ide-main[data-v=code] .ide-pv,.ide-main[data-v=pre] .ide-ed{display:none}.ide-ed,.ide-pv{border-radius:16px}
-.ide-ln{width:36px;padding-right:6px}.ide-ln,.ide-hl,.ide-ta{padding-top:12px;padding-bottom:12px}.ib.live{padding:0 9px}}
-@media(max-width:460px){.ib.live span{display:none}.ib.live{min-width:30px;padding:0 8px}.ib{min-width:34px}}`;
+@media(max-width:800px){.ide-panel .skills-head{padding:max(14px,env(safe-area-inset-top)) 12px 8px 16px!important}.ide-top{padding:0 8px 8px}.ide-vt{display:flex}.ide-keys{display:flex}.ide-main[data-v=pre]~.ide-keys{display:none}
+.ide-path{padding:0 6px 8px 14px}.ide-main{grid-template-columns:1fr;padding:0 8px 6px;gap:0}.ide-main[data-v=code] .ide-pv,.ide-main[data-v=pre] .ide-ed{display:none}.ide-ed,.ide-pv{border-radius:16px}
+.ide-ex{display:flex;position:absolute;z-index:6;left:8px;top:0;bottom:8px;margin:0;width:min(80%,300px);background:rgba(16,17,28,.97);box-shadow:0 24px 60px rgba(0,0,0,.6),inset 0 0 0 1px rgba(255,255,255,.1);transform:translateX(-115%);transition:transform .25s cubic-bezier(.2,.8,.2,1)}.ex .ide-ex{transform:none}.ex .ide-bd{display:block;position:absolute;inset:0;z-index:5;background:rgba(0,0,0,.4)}
+.ide-ln{width:36px;padding-right:6px}.ide-ln,.ide-hl,.ide-ta{padding-top:12px;padding-bottom:12px}}`;
   document.head.appendChild(css);
   const layer = document.createElement('div'); layer.className = 'skills-layer'; layer.id = 'ide'; layer.setAttribute('aria-hidden', 'true');
   layer.innerHTML = `<div class="skills-panel ide-panel"><div class="skills-head"><div class="sh-copy"><h2>Code Editor</h2></div><button class="ic" id="ide-x" aria-label="Tutup">×</button></div>
-<div class="ide-top"><div class="ide-vt" id="ide-vt"><button class="chip on" data-v="code">Kode</button><button class="chip" data-v="pre">Pratinjau</button></div>
-<div class="ide-acts"><button class="ib live on" id="ide-live" title="Pratinjau otomatis" aria-pressed="true"><span>Live</span></button>
-<button class="ib" id="ide-ask" title="Tanya AI" aria-label="Tanya AI"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 4.7 4.7 1.8-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8zM18 15l.8 2.2L21 18l-2.2.8L18 21l-.8-2.2L15 18l2.2-.8z"/></svg></button>
+<div class="ide-top"><button class="ib" id="ide-fb" title="File" aria-label="File"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="M9.5 4.5v15"/></svg></button><div class="ide-vt" id="ide-vt"><button class="chip on" data-v="code">Kode</button><button class="chip" data-v="pre">Pratinjau</button></div>
+<div class="ide-acts"><button class="ib" id="ide-ask" title="Tanya AI" aria-label="Tanya AI"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 4.7 4.7 1.8-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8zM18 15l.8 2.2L21 18l-2.2.8L18 21l-.8-2.2L15 18l2.2-.8z"/></svg></button>
 <button class="ib" id="ide-dl" title="Unduh file" aria-label="Unduh"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14"/></svg></button>
 <button class="ib" id="ide-rst" title="Reset" aria-label="Reset"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7M3 4v5h5"/></svg></button>
 <button class="ib go" id="ide-run" title="Jalankan" aria-label="Jalankan"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.5.9l10-6.5a1 1 0 0 0 0-1.8l-10-6.5A1 1 0 0 0 8 5.5z"/></svg></button></div></div>
-<div class="ide-files"><div id="ide-tabs"></div><button class="ft add" id="ide-add" title="File baru" aria-label="File baru">+</button></div>
+<div class="ide-body ex" id="ide-body"><div class="ide-bd" id="ide-bd"></div>
+<aside class="ide-ex"><div class="ide-exh"><span>File</span><button class="ib sm" id="ide-add" title="File baru" aria-label="File baru"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button></div><div class="ide-tree" id="ide-tree"></div></aside>
+<div class="ide-mid"><div class="ide-path"><span class="ide-pt" id="ide-pt" title="Ubah nama"></span><button class="ib sm" id="ide-del" title="Hapus file" aria-label="Hapus file"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg></button></div>
 <div class="ide-main" id="ide-main" data-v="code"><div class="ide-ed"><pre class="ide-ln" id="ide-ln"></pre><div class="ide-wrap"><pre class="ide-hl" id="ide-hl"></pre><textarea class="ide-ta" id="ide-ta" wrap="off" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-label="Editor kode"></textarea></div></div>
 <div class="ide-pv"><iframe id="ide-fr" sandbox="allow-scripts allow-modals allow-forms" title="Pratinjau"></iframe><div class="ide-con" id="ide-con"></div></div></div>
-<div class="ide-sb"><span id="ide-pos">Ln 1, Col 1</span><span id="ide-lang"></span></div>
-<div class="ide-keys" id="ide-keys"></div></div>`;
+<div class="ide-keys" id="ide-keys"></div></div></div></div>`;
   document.body.appendChild(layer);
-  const $ = s => layer.querySelector(s), ta = $('#ide-ta'), hlEl = $('#ide-hl'), ln = $('#ide-ln'), fr = $('#ide-fr'), con = $('#ide-con'), main = $('#ide-main'), pv = $('.ide-pv');
+  const $ = s => layer.querySelector(s), ta = $('#ide-ta'), hlEl = $('#ide-hl'), ln = $('#ide-ln'), fr = $('#ide-fr'), con = $('#ide-con'), main = $('#ide-main'), pv = $('.ide-pv'), bd = $('#ide-body');
   const toast = t => { const e = document.getElementById('toast'); if (!e) return; e.textContent = t; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), 2000); };
   function paint() {
     const v = ta.value; hlEl.innerHTML = hl(v, ext(st.active)) + '\n';
     const n = v.split('\n').length; if (ln.dataset.n != n) { ln.dataset.n = n; ln.textContent = Array.from({ length: n }, (_, i) => i + 1).join('\n'); }
     hlEl.scrollTop = ln.scrollTop = ta.scrollTop; hlEl.scrollLeft = ta.scrollLeft;
   }
-  function tabs() {
-    const many = Object.keys(st.files).length > 1;
-    $('#ide-tabs').innerHTML = Object.keys(st.files).map(n => '<button class="ft' + (n === st.active ? ' on' : '') + '" data-f="' + esc(n) + '">' + esc(n) + (n === st.active && many ? '<span class="fx" data-x="1" title="Hapus file" aria-label="Hapus file">×</span>' : '') + '</button>').join('');
-    const on = $('#ide-tabs .on'); if (on && on.scrollIntoView) on.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  const coll = {}, NAMERX = /^(?:[\w-]+\/)*(?:\.?[\w-][\w.-]*\.[A-Za-z0-9]{1,10}|\.[\w-]{1,20}|Dockerfile|Makefile)$/;
+  const CHEV = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>';
+  function tree() {
+    const root = { d: {}, f: [] }, names = Object.keys(st.files);
+    st.active.split('/').slice(0, -1).forEach((_, i, a) => { coll[a.slice(0, i + 1).join('/')] = false; });
+    names.forEach(n => { const p = n.split('/'); let c = root; p.slice(0, -1).forEach((s, i) => { c = c.d[s] = c.d[s] || { d: {}, f: [], p: p.slice(0, i + 1).join('/') }; }); c.f.push(n); });
+    const row = (c, dp) => Object.keys(c.d).sort().map(k => { const f = c.d[k], o = !coll[f.p]; return '<button class="tr dir' + (o ? '' : ' c') + '" style="--d:' + dp + '" data-d="' + esc(f.p) + '">' + CHEV + '<span>' + esc(k) + '</span></button>' + (o ? row(f, dp + 1) : ''); }).join('') + c.f.sort((a, b) => a.localeCompare(b)).map(n => '<button class="tr' + (n === st.active ? ' on' : '') + '" style="--d:' + dp + '" data-f="' + esc(n) + '"><span>' + esc(n.split('/').pop()) + '</span></button>').join('');
+    const t = $('#ide-tree'); t.classList.toggle('hd', names.some(n => n.includes('/'))); t.innerHTML = row(root, 0);
+    const p = st.active.split('/'), nm = p.pop(); $('#ide-pt').innerHTML = (p.length ? '<i>' + esc(p.join(' / ')) + ' /</i> ' : '') + esc(nm);
+    const on = t.querySelector('.on'); if (on && on.scrollIntoView) on.scrollIntoView({ block: 'nearest' });
   }
   function show(n) {
-    st.active = n; ta.value = st.files[n]; tabs(); paint(); sb(); langInfo(); save();
+    st.active = n; ta.value = st.files[n]; tree(); paint(); save();
     if (layer.classList.contains('open')) { const k = kind(); if (k !== lastK) { if (k === 'py' || k === 'note') { lastK = k; pv.classList.add('big'); fr.srcdoc = note(noteMsg()); } else run(); } }
   }
   function clog(t, m) { cons.push([t, m]); if (cons.length > 80) cons.shift(); con.innerHTML = cons.map(c => '<div class="' + (c[0] === 'err' ? 'e' : c[0] === 'warn' ? 'w' : '') + '">' + (c[0] === 'err' ? '✕ ' : '› ') + esc(c[1]) + '</div>').join(''); con.scrollTop = 1e9; }
@@ -206,7 +250,7 @@
   }
   const runD = deb(() => { const k = kind(); if (k !== 'py' && k !== 'note') run(); }, 350), saveD = deb(save, 400);
   window.addEventListener('message', e => { if (e.source === fr.contentWindow && e.data && e.data.__ide) clog(e.data.t, e.data.m); });
-  const upd = () => { st.files[st.active] = ta.value; paint(); sb(); saveD(); if (live) runD(); };
+  const upd = () => { st.files[st.active] = ta.value; paint(); saveD(); if (live) runD(); };
   ta.addEventListener('input', upd);
   ta.addEventListener('scroll', () => { hlEl.scrollTop = ln.scrollTop = ta.scrollTop; hlEl.scrollLeft = ta.scrollLeft; }, { passive: true });
   const ins = (t, back = 0) => { ta.focus(); if (!document.execCommand('insertText', false, t)) ta.setRangeText(t, ta.selectionStart, ta.selectionEnd, 'end'); if (back) ta.setSelectionRange(ta.selectionStart - back, ta.selectionStart - back); upd(); };
@@ -267,31 +311,38 @@
     if (k[3] === 'tab') ins(IU()); else if (k[3] === 'out') indentLines(-1); else if (k[3] === 'cmt') toggleComment();
     else if (k[3] === 'undo' || k[3] === 'redo') { document.execCommand(k[3]); upd(); } else ins(k[1], k[2]);
   };
-  const posEl = $('#ide-pos'), langEl = $('#ide-lang');
-  function sb() { const v = ta.value, a = ta.selectionStart, b = ta.selectionEnd, ls = v.lastIndexOf('\n', a - 1) + 1; posEl.textContent = 'Ln ' + (v.slice(0, a).split('\n').length) + ', Col ' + (a - ls + 1) + (b > a ? ' (' + (b - a) + ' dipilih)' : ''); }
-  function langInfo() { langEl.textContent = (NM[L()] || ext(st.active).toUpperCase() || 'Teks') + ' · ' + IU().length + ' spasi'; }
-  let sbq = 0; document.addEventListener('selectionchange', () => { if (document.activeElement !== ta || sbq) return; sbq = requestAnimationFrame(() => { sbq = 0; sb(); }); });
-  $('#ide-tabs').onclick = e => { if (e.target.closest('[data-x]')) return delFile(); const b = e.target.closest('[data-f]'); if (b) show(b.dataset.f); };
   $('#ide-vt').onclick = e => { const b = e.target.closest('[data-v]'); if (!b) return; main.dataset.v = b.dataset.v; $('#ide-vt').querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c === b)); if (b.dataset.v === 'pre') run(); };
   $('#ide-add').onclick = async () => {
-    const n = await sdlg.prompt('Bebas bahasa apa pun: .py .java .cpp .go .rs .php .sql .md .yml dan lainnya', { title: 'File baru', placeholder: 'mis. main.py atau App.java', ok: 'Buat', maxlength: 40,
-      validate: v => { v = v.trim(); return !/^(?:\.?[\w-][\w.-]*\.[A-Za-z0-9]{1,10}|\.[\w-]{1,20}|Dockerfile|Makefile)$/.test(v) ? 'Nama tidak valid (contoh: main.py)' : st.files[v] != null ? 'File sudah ada' : ''; } });
-    if (n == null) return; st.files[n.trim()] = ''; show(n.trim()); ta.focus();
+    const dir = st.active.includes('/') ? st.active.slice(0, st.active.lastIndexOf('/') + 1) : '';
+    const n = await sdlg.prompt('Bebas bahasa apa pun. Pakai / untuk folder, mis. api/users.js', { title: 'File baru', value: dir, placeholder: 'mis. main.py atau api/users.js', ok: 'Buat', maxlength: 60,
+      validate: v => { v = v.trim(); return !NAMERX.test(v) ? 'Nama tidak valid (contoh: main.py)' : st.files[v] != null ? 'File sudah ada' : ''; } });
+    if (n == null) return; st.files[n.trim()] = ''; show(n.trim()); ta.focus(); if (isMob()) bd.classList.remove('ex');
   };
   async function delFile() {
     if (Object.keys(st.files).length < 2) return toast('Minimal satu file');
     if (!await sdlg.confirm('File ' + st.active + ' akan dihapus dari editor.', { title: 'Hapus file?', ok: 'Hapus', danger: true })) return;
     delete st.files[st.active]; show(Object.keys(st.files)[0]); run();
   }
-  $('#ide-dl').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([ta.value], { type: 'text/plain' })); a.download = st.active; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); };
+  const isMob = () => matchMedia('(max-width:800px)').matches;
+  $('#ide-tree').onclick = e => {
+    const d = e.target.closest('[data-d]'); if (d) { coll[d.dataset.d] = !coll[d.dataset.d]; return tree(); }
+    const f = e.target.closest('[data-f]'); if (f) { show(f.dataset.f); if (isMob()) bd.classList.remove('ex'); }
+  };
+  $('#ide-fb').onclick = () => bd.classList.toggle('ex');
+  $('#ide-bd').onclick = () => bd.classList.remove('ex');
+  $('#ide-del').onclick = delFile;
+  $('#ide-pt').onclick = async () => {
+    const o = st.active, n = await sdlg.prompt('Gunakan / untuk memasukkan ke folder, mis. api/users.js', { title: 'Ubah nama', value: o, ok: 'Simpan', maxlength: 60, validate: v => { v = v.trim(); return !NAMERX.test(v) ? 'Nama tidak valid (contoh: api/users.js)' : v !== o && st.files[v] != null ? 'File sudah ada' : ''; } });
+    if (n == null || n.trim() === o) return; const nn = n.trim(), nf = {}; Object.keys(st.files).forEach(k => { nf[k === o ? nn : k] = st.files[k]; }); st.files = nf; show(nn); run();
+  };
+  $('#ide-dl').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([ta.value], { type: 'text/plain' })); a.download = st.active.split('/').pop(); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); };
   $('#ide-ask').onclick = () => {
     const q = document.getElementById('q'); if (!q) return; close();
     q.value = 'Bantu perbaiki dan kembangkan kode ' + st.active + ' berikut:\n```' + ext(st.active) + '\n' + ta.value + '\n```\n'; q.dispatchEvent(new Event('input', { bubbles: true })); q.focus();
   };
-  $('#ide-live').onclick = e => { live = !live; e.currentTarget.classList.toggle('on', live); e.currentTarget.setAttribute('aria-pressed', live); toast('Live ' + (live ? 'aktif' : 'mati')); if (live) run(); };
   $('#ide-run').onclick = () => { run(); if (matchMedia('(max-width:800px)').matches) $('#ide-vt [data-v=pre]').click(); };
   $('#ide-rst').onclick = async () => { if (!await sdlg.confirm('Semua file akan diganti dengan contoh awal.', { title: 'Reset editor?', ok: 'Reset', danger: true })) return; st = { files: { ...DEF }, active: 'index.html' }; show('index.html'); run(); };
-  function open() { layer.classList.add('open'); layer.setAttribute('aria-hidden', 'false'); show(st.active); run(); }
+  function open() { bd.classList.toggle('ex', !isMob()); layer.classList.add('open'); layer.setAttribute('aria-hidden', 'false'); show(st.active); run(); }
   function close() { layer.classList.remove('open'); layer.setAttribute('aria-hidden', 'true'); fr.srcdoc = ''; save(); }
   $('#ide-x').onclick = close; layer.addEventListener('click', e => { if (e.target === layer) close(); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && layer.classList.contains('open')) close(); });
