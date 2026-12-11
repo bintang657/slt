@@ -50,6 +50,7 @@ Aturan:
 - .png/.jpg = tulis KODE SVG lengkap (diawali <svg ... viewBox=...>); browser mengubahnya menjadi gambar.
 - Tidak bisa dibuat: audio, video, foto/gambar realistis, aplikasi (.exe/.apk), file terenkripsi. Katakan terus terang dan tawarkan alternatif terdekat (mode Gambar untuk gambar, SVG, teks naskah).
 - Di luar blok tulis 1-2 kalimat pengantar saja; jangan mengulang isi file. Jangan pakai blok file untuk jawaban pendek biasa yang tidak diminta sebagai file.`;
+const CODE_OUT = `TUGAS PEMBUATAN KODE.\nJika pengguna meminta membuat atau mengubah proyek/kode, tulis file lengkap yang dibutuhkan dalam blok [[FILE: path/nama.ext]] ... [[/FILE]] agar dapat dimuat langsung ke Code Editor. Untuk proyek yang sudah ada, baca lampiran workspace dan kembalikan hanya file yang perlu dibuat atau diubah. Gunakan path file yang aman dan ekstensi yang sesuai. Tulis kode mentah tanpa pagar markdown di dalam blok; penjelasan singkat boleh ditulis di luar blok.`;
 const WANTS_FILE = /\b(file|berkas|dokumen|document|unduh|download|ekspor|export|simpan|kirim(kan)?|pdf|docx?|word|xlsx?|excel|csv|tsv|pptx?|powerpoint|slide|zip|txt|json|xml|yaml|html|markdown|ics|vcf|svg|png|jpe?g)\b|\.[A-Za-z]{2,5}\b/i;
 const NO_SEARCH = 'Catatan: pencarian web sedang tidak tersedia untuk permintaan ini. Jangan mengaku sudah mencari. Untuk hal terkini, jelaskan batasan pengetahuanmu dan sarankan pengguna memeriksa sumber resmi.';
 
@@ -122,9 +123,10 @@ module.exports = async (req, res) => {
   const names = lastRaw && Array.isArray(lastRaw.files) ? lastRaw.files.map(f => f && clean(f.name)).filter(Boolean).join(' ') : '';
   const skill = pluginSkill(b.plugin) || DEFAULT_SKILL; // hanya plugin yang bisa menambah instruksi
   const lastA = [...raw].reverse().find(m => m.role === 'assistant');
-  const useFile = WANTS_FILE.test((lastRaw ? lastRaw.content.slice(0, 3000) : '') + ' ' + names) || !!(lastA && lastA.content.includes('[[FILE:'));
+  const coding = b.coding === true;
+  const useFile = coding || WANTS_FILE.test((lastRaw ? lastRaw.content.slice(0, 3000) : '') + ' ' + names) || !!(lastA && lastA.content.includes('[[FILE:'));
   const useSearch = process.env.WEB_SEARCH !== 'off' && !images.length && !hasFiles;
-  const system = `${BASE}\nHari ini ${today}.\n\n${skill.text}${hasFiles || images.length ? '\n\n' + FILE_RULES : ''}${useSearch ? '\n\n' + SEARCH_RULES : ''}${useFile ? '\n\n' + FILE_OUT : ''}`;
+  const system = `${BASE}\nHari ini ${today}.\n\n${skill.text}${hasFiles || images.length ? '\n\n' + FILE_RULES : ''}${useSearch ? '\n\n' + SEARCH_RULES : ''}${useFile ? '\n\n' + FILE_OUT : ''}${coding ? '\n\n' + CODE_OUT : ''}`;
   const noSearchSys = system.replace(SEARCH_RULES, NO_SEARCH); // dipakai bila alat pencarian ditolak
   const textModel = process.env.GROQ_MODEL || 'openai/gpt-oss-20b';
   // Daftar model gambar: env > bawaan > hasil pencarian di akun Groq (hanya dicari bila yang pertama ditolak).

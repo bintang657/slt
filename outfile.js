@@ -264,7 +264,7 @@
   const DL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>';
   const ext3 = n => esc(extOf(n).slice(0, 4));
   api.post = h => String(h).replace(/\u0001([FWZ])([^\u0001]*)\u0001/g, (m, k, v) => {
-    if (k === 'W') return '<div class="ofc w"><span class="ofi">' + ext3(v) + '</span><span class="ofn"><b>' + esc(v) + '</b><small>Slate sedang menulis file\u2026</small></span></div>';
+    if (k === 'W') return '<div class="ofc w"><span class="ofi">' + ext3(v) + '</span><span class="ofn"><b>' + esc(v) + '</b><small>Sedang menulis file\u2026</small></span></div>';
     const f = REG.get(v); if (!f) return '';
     if (k === 'Z') return '<div class="ofc" data-ofz="' + v + '"><span class="ofi">zip</span><span class="ofn"><b>Unduh semua (' + f.ids.length + ' file)</b><small>Arsip ZIP</small></span><button class="ofb" data-ofz="' + v + '" aria-label="Unduh semua sebagai ZIP">' + DL + '</button></div>';
     return '<div class="ofc" data-ofd="' + v + '"><span class="ofi">' + ext3(f.name) + '</span><span class="ofn"><b>' + esc(f.name) + '</b><small>' + (KIND[extOf(f.name)] || 'File ' + extOf(f.name).toUpperCase()) + ' \u00b7 ' + fsz(new Blob([f.text]).size) + '</small></span><button class="ofb" data-ofd="' + v + '" aria-label="Unduh ' + esc(f.name) + '">' + DL + '</button></div>';

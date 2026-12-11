@@ -186,14 +186,14 @@
   const layer = document.createElement('div'); layer.className = 'skills-layer'; layer.id = 'ide'; layer.setAttribute('aria-hidden', 'true');
   layer.innerHTML = `<div class="skills-panel ide-panel"><div class="skills-head"><div class="sh-copy"><h2>Code Editor</h2></div><button class="ic" id="ide-x" aria-label="Tutup">×</button></div>
 <div class="ide-top"><button class="ib" id="ide-fb" title="File" aria-label="File"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="M9.5 4.5v15"/></svg></button><div class="ide-vt" id="ide-vt"><button class="chip on" data-v="code">Kode</button><button class="chip" data-v="pre">Pratinjau</button></div>
-<div class="ide-acts"><button class="ib" id="ide-ask" title="Tanya AI" aria-label="Tanya AI"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 4.7 4.7 1.8-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8zM18 15l.8 2.2L21 18l-2.2.8L18 21l-.8-2.2L15 18l2.2-.8z"/></svg></button>
+<div class="ide-acts"><button class="ib" id="ide-ask" title="Tanya tentang kode" aria-label="Tanya tentang kode"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 4.7 4.7 1.8-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8zM18 15l.8 2.2L21 18l-2.2.8L18 21l-.8-2.2L15 18l2.2-.8z"/></svg></button>
 <button class="ib" id="ide-dl" title="Unduh file" aria-label="Unduh"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14"/></svg></button>
 <button class="ib" id="ide-rst" title="Reset" aria-label="Reset"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7M3 4v5h5"/></svg></button>
 <button class="ib go" id="ide-run" title="Jalankan" aria-label="Jalankan"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.5.9l10-6.5a1 1 0 0 0 0-1.8l-10-6.5A1 1 0 0 0 8 5.5z"/></svg></button></div></div>
 <div class="ide-body ex" id="ide-body"><div class="ide-bd" id="ide-bd"></div>
 <aside class="ide-ex"><div class="ide-exh"><span>File</span><button class="ib sm" id="ide-add" title="File baru" aria-label="File baru"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button></div><div class="ide-tree" id="ide-tree"></div></aside>
 <div class="ide-mid"><div class="ide-path"><span class="ide-pt" id="ide-pt" title="Ubah nama"></span><button class="ib sm" id="ide-del" title="Hapus file" aria-label="Hapus file"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg></button></div>
-<div class="ide-main" id="ide-main" data-v="code"><div class="ide-ed"><pre class="ide-ln" id="ide-ln"></pre><div class="ide-wrap"><pre class="ide-hl" id="ide-hl"></pre><textarea class="ide-ta" id="ide-ta" wrap="off" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-label="Editor kode" placeholder="Workspace kosong. Klik + File untuk mulai membuat file…"></textarea></div></div>
+<div class="ide-main" id="ide-main" data-v="code"><div class="ide-ed"><pre class="ide-ln" id="ide-ln"></pre><div class="ide-wrap"><pre class="ide-hl" id="ide-hl"></pre><textarea class="ide-ta" id="ide-ta" wrap="off" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-label="Editor kode" placeholder="Belum ada file. Tekan + File untuk mulai."></textarea></div></div>
 <div class="ide-pv"><iframe id="ide-fr" sandbox="allow-scripts allow-modals allow-forms" title="Pratinjau"></iframe><div class="ide-con" id="ide-con"></div></div></div>
 <div class="ide-keys" id="ide-keys"></div></div></div></div>`;
   document.body.appendChild(layer);
@@ -213,7 +213,7 @@
     const row = (c, dp) => Object.keys(c.d).sort().map(k => { const f = c.d[k], o = !coll[f.p]; return '<button class="tr dir' + (o ? '' : ' c') + '" style="--d:' + dp + '" data-d="' + esc(f.p) + '">' + CHEV + '<span>' + esc(k) + '</span></button>' + (o ? row(f, dp + 1) : ''); }).join('') + c.f.sort((a, b) => a.localeCompare(b)).map(n => '<button class="tr' + (n === st.active ? ' on' : '') + '" style="--d:' + dp + '" data-f="' + esc(n) + '"><span>' + esc(n.split('/').pop()) + '</span></button>').join('');
     const t = $('#ide-tree'); t.classList.toggle('hd', names.some(n => n.includes('/')));
     t.innerHTML = names.length ? row(root, 0) : '<div class="ide-empty">Belum ada file.<br>Tekan + untuk membuat file pertama.</div>';
-    const p = String(st.active || '').split('/'), nm = p.pop(); $('#ide-pt').innerHTML = names.length ? (p.length ? '<i>' + esc(p.join(' / ')) + ' /</i> ' : '') + esc(nm) : 'Workspace kosong';
+    const p = String(st.active || '').split('/'), nm = p.pop(); $('#ide-pt').innerHTML = names.length ? (p.length ? '<i>' + esc(p.join(' / ')) + ' /</i> ' : '') + esc(nm) : 'Belum ada file';
     const on = t.querySelector('.on'); if (on && on.scrollIntoView) on.scrollIntoView({ block: 'nearest' });
   }
   function show(n) {
@@ -345,7 +345,7 @@
   $('#ide-dl').onclick = () => { if (!st.active) return toast('Buat file dulu sebelum mengunduh'); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([ta.value], { type: 'text/plain' })); a.download = st.active.split('/').pop(); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); };
   $('#ide-ask').onclick = () => {
     const q = document.getElementById('q'); if (!q) return; close();
-    q.value = 'Bantu perbaiki dan kembangkan kode ' + st.active + ' berikut:\n```' + ext(st.active) + '\n' + ta.value + '\n```\n'; q.dispatchEvent(new Event('input', { bubbles: true })); q.focus();
+    q.value = 'Bisa bantu cek kode di ' + st.active + ' ini?\n```' + ext(st.active) + '\n' + ta.value + '\n```\n'; q.dispatchEvent(new Event('input', { bubbles: true })); q.focus();
   };
   $('#ide-run').onclick = () => { run(); if (matchMedia('(max-width:800px)').matches) $('#ide-vt [data-v=pre]').click(); };
   $('#ide-rst').title = 'Kosongkan workspace';
@@ -369,37 +369,22 @@
     }
     st.files[f] = code; st.active = f; open();
   });
-  // Jembatan data Code Editor untuk Agent otomatis dari halaman chat; tidak menambah UI di IDE.
-  function chooseActive(files, preferred) {
-    if (preferred && typeof files[preferred] === 'string') return preferred;
-    if (st.active && typeof files[st.active] === 'string') return st.active;
-    return Object.keys(files).find(n => n === 'index.html') || Object.keys(files).find(n => ext(n) === 'html' && !/^api\//.test(n)) || Object.keys(files)[0] || '';
-  }
-  function setWorkspaceFiles(files, preferred) {
-    st.files = files && typeof files === 'object' ? Object.fromEntries(Object.entries(files).filter(([, v]) => typeof v === 'string')) : {};
-    st.active = chooseActive(st.files, preferred);
-    show(st.active); run(); save();
-  }
-  function updateLiveFile(path, content) {
-    if (typeof path !== 'string' || typeof content !== 'string') return;
-    st.files[path] = content;
-    st.active = path;
-    ta.value = content;
+  function updateLiveFile(path, content, complete) {
+    if (typeof path !== 'string' || path.length > 60 || !NAMERX.test(path) || typeof content !== 'string') return false;
+    const isNew = st.files[path] == null, changedFile = path !== st.active;
+    st.files[path] = content; st.active = path;
+    if (!layer.classList.contains('open')) open();
+    if (isNew || changedFile) tree();
+    ta.value = content; paint();
     if (document.activeElement !== ta) ta.focus();
-    ta.setSelectionRange(content.length, content.length);
-    tree(); paint(); ta.scrollTop = ta.scrollHeight;
+    ta.setSelectionRange(content.length, content.length); ta.scrollTop = ta.scrollHeight;
+    if (complete) { run(); save(); } else saveD();
+    return true;
   }
   window.IDE = {
+    open,
     getFiles: () => ({ ...st.files }),
-    setFiles: setWorkspaceFiles,
-    updateLiveFile,
-    applyChange(change) {
-      if (!change || typeof change.path !== 'string') return;
-      if (change.action === 'delete') delete st.files[change.path];
-      else if (typeof change.content === 'string') st.files[change.path] = change.content;
-      st.active = chooseActive(st.files, st.active);
-      show(st.active); run(); save();
-    },
-    open
+    getActiveFile: () => st.active,
+    updateLiveFile
   };
 })();
