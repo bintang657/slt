@@ -384,7 +384,10 @@
     if (typeof path !== 'string' || typeof content !== 'string') return;
     st.files[path] = content;
     st.active = path;
-    ta.value = content; tree(); paint();
+    ta.value = content;
+    if (document.activeElement !== ta) ta.focus();
+    ta.setSelectionRange(content.length, content.length);
+    tree(); paint(); ta.scrollTop = ta.scrollHeight;
   }
   window.IDE = {
     getFiles: () => ({ ...st.files }),

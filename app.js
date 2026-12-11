@@ -140,11 +140,17 @@
   const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
   async function applyFileLive(change) {
     if (change.action === 'delete' || typeof change.content !== 'string') return window.IDE.applyChange(change);
-    const content = change.content, frames = Math.min(32, Math.max(1, Math.ceil(content.length / 320)));
+    const content = change.content;
+    // Animasi bertahap dengan jeda terasa seperti agent sedang mengetik, bukan
+    // menukar seluruh file sekaligus. Batas waktu per file mencegah file besar
+    // membuat UI terasa macet.
+    const frames = Math.min(300, Math.max(8, Math.ceil(content.length / 24)));
+    const totalMs = Math.min(8000, Math.max(500, content.length * 1.2));
+    const delay = totalMs / frames;
     window.IDE.updateLiveFile(change.path, '');
     for (let i = 1; i <= frames; i++) {
       window.IDE.updateLiveFile(change.path, content.slice(0, Math.ceil(content.length * i / frames)));
-      if (i < frames) await pause(24);
+      if (i < frames) await pause(delay);
     }
     window.IDE.applyChange(change);
   }
