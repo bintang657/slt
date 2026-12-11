@@ -16,7 +16,10 @@ assert.equal(route('perbaiki error di script.js'), true, 'permintaan memperbaiki
 assert.equal(route('jelaskan kode ini'), false, 'pertanyaan penjelasan tetap masuk chat biasa');
 assert.equal(route('buatkan ringkasan buku'), false, 'permintaan non-coding tidak masuk Agent');
 assert.match(app, /window\.IDE\.open\(\)/, 'Agent otomatis membuka IDE');
-assert.match(app, /window\.IDE\.applyChange\(ev\)/, 'perubahan Agent langsung diterapkan di IDE');
+assert.match(app, /await applyFileLive\(ev\)/, 'perubahan Agent langsung diterapkan bertahap di IDE');
+assert.match(app, /async function applyFileLive/, 'penulisan kode terlihat bertahap');
+assert.match(app, /toast\('Slate sedang menulis ' \+ ev\.path\)/, 'langkah penulisan ditampilkan ke pengguna');
 assert.match(ide, /getFiles: \(\) => \(\{ \.\.\.st\.files \}\)/, 'IDE menyediakan workspace ke Agent');
+assert.match(ide, /updateLiveFile,/, 'IDE menampilkan isi file yang sedang ditulis');
 assert.doesNotMatch(ide, /id="ide-agent"|id="ide-agent-view"|agent-task|agent-run/, 'tidak ada ikon/panel/input Agent di Code Editor');
 console.log('Slate agent automatic routing tests passed');

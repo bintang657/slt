@@ -137,6 +137,17 @@
   const codeTarget = /\b(?:kode|code|coding|program|aplikasi|app|website|web|landing\s?page|halaman|html|css|javascript|typescript|python|node(?:\.js)?|script|fungsi|function|api|proyek|project|file|bug|error|kalkulator|calculator|todo|dashboard|login|form|database|bot|ui|ux|tampilan|komponen|component|fitur|game|portfolio|widget|tema)\b/i;
   function shouldUseAgent(text) { return codeIntent.test(text) && codeTarget.test(text); }
   const AGENT_TOOL = { plan: 'Menyusun rencana', list_files: 'Memeriksa file', read_file: 'Membaca kode', write_file: 'Menulis kode', edit_file: 'Mengubah kode', delete_file: 'Menghapus file', search_code: 'Mencari kode', analyze_file: 'Memeriksa hasil', finish: 'Menyelesaikan tugas' };
+  const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
+  async function applyFileLive(change) {
+    if (change.action === 'delete' || typeof change.content !== 'string') return window.IDE.applyChange(change);
+    const content = change.content, frames = Math.min(32, Math.max(1, Math.ceil(content.length / 320)));
+    window.IDE.updateLiveFile(change.path, '');
+    for (let i = 1; i <= frames; i++) {
+      window.IDE.updateLiveFile(change.path, content.slice(0, Math.ceil(content.length * i / frames)));
+      if (i < frames) await pause(24);
+    }
+    window.IDE.applyChange(change);
+  }
   async function askAgent(task) {
     const el = bubble('a', '<div class="think">Slate menyiapkan pekerjaan di Code Editor…</div><div class="dots"><span></span><span></span><span></span></div>');
     FX.dots(el); busy = true; document.body.classList.add('busy'); ac = new AbortController();
@@ -156,8 +167,8 @@
           const chunk = buf.slice(0, i).trim(); buf = buf.slice(i + 2);
           if (!chunk.startsWith('data:')) continue;
           let ev; try { ev = JSON.parse(chunk.slice(5).trim()); } catch (_) { continue; }
-          if (ev.type === 'step') { status = (AGENT_TOOL[ev.tool] || 'Mengerjakan') + (ev.args && ev.args.path ? ': ' + ev.args.path : '…'); if (!out) draw('`' + status + '`'); }
-          else if (ev.type === 'file') { window.IDE.applyChange(ev); status = 'Sedang menulis ' + ev.path + '…'; if (!out) draw('`' + status + '`'); }
+          if (ev.type === 'step') { status = (AGENT_TOOL[ev.tool] || 'Mengerjakan') + (ev.args && ev.args.path ? ': ' + ev.args.path : '…'); toast('Slate · ' + status); if (!out) draw('`' + status + '`'); }
+          else if (ev.type === 'file') { status = 'Sedang menulis ' + ev.path + '…'; toast('Slate sedang menulis ' + ev.path); if (!out) draw('`' + status + '`'); await applyFileLive(ev); }
           else if (ev.type === 'token') { out += ev.text || ''; draw(out); }
           else if (ev.type === 'done') {
             const changes = Array.isArray(ev.changes) ? ev.changes : [];

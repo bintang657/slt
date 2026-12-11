@@ -380,9 +380,16 @@
     st.active = chooseActive(st.files, preferred);
     show(st.active); run(); save();
   }
+  function updateLiveFile(path, content) {
+    if (typeof path !== 'string' || typeof content !== 'string') return;
+    st.files[path] = content;
+    st.active = path;
+    ta.value = content; tree(); paint();
+  }
   window.IDE = {
     getFiles: () => ({ ...st.files }),
     setFiles: setWorkspaceFiles,
+    updateLiveFile,
     applyChange(change) {
       if (!change || typeof change.path !== 'string') return;
       if (change.action === 'delete') delete st.files[change.path];
