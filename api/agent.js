@@ -7,6 +7,9 @@ const { BASE } = require('../lib/base');
 
 const hits = new Map(); // pembatas sederhana per IP (per instance server)
 const MAX_STEPS = Math.max(4, Math.min(20, Number(process.env.AGENT_MAX_STEPS) || 12));
+// Hindari meminta jatah output berlebihan pada setiap langkah tool-call (Groq
+// menghitung max_tokens dalam batas TPM). Bisa dinaikkan melalui env, tetap dibatasi.
+const MAX_TOKENS = Math.max(512, Math.min(8192, Number(process.env.AGENT_MAX_TOKENS) || 4096));
 
 const sse = (res, obj) => res.write('data: ' + JSON.stringify(obj) + '\n\n');
 
@@ -19,7 +22,7 @@ module.exports = async (req, res) => {
 
   const ip = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || 'x';
   const now = Date.now(), arr = (hits.get(ip) || []).filter(t => now - t < 60000);
-  if (arr.length >= 8) return res.status(429).json({ error: 'Terlalu banyak permintaan agent, coba lagi sebentar' });
+  if (arr.length >= 8) return res.status(429).json({ error: 'Batas laju Slate tercapai. Coba lagi sebentar.' });
   if (hits.size > 2000) for (const [k, v] of hits) if (!v.length || now - v[v.length - 1] > 60000) hits.delete(k);
   arr.push(now); hits.set(ip, arr);
 
@@ -36,11 +39,12 @@ module.exports = async (req, res) => {
   const up = new AbortController();
   res.on('close', () => up.abort());
 
+  let tokenBudget = MAX_TOKENS;
   const callGroq = async (messages, useTools, mdl) => fetch('https://api.groq.com/openai/v1/chat/completions', {
     method: 'POST', signal: up.signal,
     headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key },
     body: JSON.stringify(Object.assign({
-      model: mdl, temperature: 0.1, max_tokens: 6000,
+      model: mdl, temperature: 0.1, max_tokens: tokenBudget,
       messages
     }, useTools ? { tools: A.TOOLS, tool_choice: 'auto', reasoning_effort: 'high' } : {}))
   });
@@ -70,9 +74,27 @@ module.exports = async (req, res) => {
       if (!r.ok && fallbackModel && (r.status === 404 || r.status === 400)) {
         r = await callGroq(messages, useTools, fallbackModel);
       }
+      // Bila Groq menolak karena batas token/TPM, turunkan max_tokens otomatis
+      // dan ulangi beberapa kali. Batas rate request (RPM) tidak di-retry membabi-buta.
+      let errData = null, tokenRetries = 0;
+      while (!r.ok && r.status === 429) {
+        errData = await readError(r);
+        const detail = errorMessage(errData).toLowerCase();
+        const tokenLimited = /tokens?\s*(?:per\s*minute|\/\s*min|tpm)|requested\s+\d+\s+tokens?|token.{0,30}(?:limit|rate)/i.test(detail);
+        if (!tokenLimited || tokenRetries >= 3 || tokenBudget <= 512) break;
+        const nextBudget = Math.max(512, Math.floor(tokenBudget * 0.6));
+        if (nextBudget >= tokenBudget) break;
+        tokenBudget = nextBudget; tokenRetries++;
+        sse(res, { type: 'status', message: 'Menyesuaikan batas token (' + tokenBudget + ') dan mencoba lagi…' });
+        r = await callGroq(messages, useTools, model);
+      }
       if (!r.ok) {
-        let d = ''; try { d = ((await r.json()).error || {}).message || ''; } catch (e) {}
-        const em = r.status === 429 ? 'Server Slate sedang sibuk (batas laju Groq). Coba lagi sebentar.'
+        if (!errData) errData = await readError(r);
+        const d = errorMessage(errData);
+        const em = r.status === 429
+          ? (/tokens?\s*(?:per\s*minute|\/\s*min|tpm)|requested\s+\d+\s+tokens?|token.{0,30}(?:limit|rate)/i.test(d)
+            ? 'Batas laju Slate (token) tercapai setelah penyesuaian otomatis. Kurangi ukuran workspace atau coba lagi sebentar.'
+            : 'Batas laju Slate tercapai. Coba lagi sebentar.' + retryHint(r))
           : 'Layanan AI menolak permintaan (' + r.status + ')' + (d ? ': ' + d.slice(0, 140) : '');
         sse(res, { type: 'error', message: em });
         return res.end();
@@ -130,6 +152,18 @@ module.exports = async (req, res) => {
     try { sse(res, { type: 'error', message: 'Agent terputus: ' + String((e && e.message) || e).slice(0, 160) }); res.end(); } catch (_) {}
   }
 };
+
+async function readError(r) {
+  try { return await r.json(); } catch (_) { return {}; }
+}
+function errorMessage(data) {
+  const e = data && data.error;
+  return typeof e === 'string' ? e : e && typeof e.message === 'string' ? e.message : '';
+}
+function retryHint(r) {
+  const after = r && r.headers && r.headers.get && r.headers.get('retry-after');
+  return after ? ' Tunggu ' + after + ' detik sebelum mencoba kembali.' : '';
+}
 
 // Sembunyikan isi file dari log langkah (hanya tampilkan ringkasan).
 function safeArgs(name, args) {

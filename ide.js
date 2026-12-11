@@ -1,15 +1,19 @@
 /* Slate · Code Editor — edit & jalankan HTML/CSS/JS secara real time (tanpa library luar) */
 (() => {
   const KEY = 'slate_ide', ext = n => (n.split('/').pop().split('.').pop() || '').toLowerCase();
-  const DEF = {
-    'index.html': '<!DOCTYPE html>\n<html lang="id">\n<head>\n  <meta charset="utf-8">\n  <meta name="viewport" content="width=device-width,initial-scale=1">\n  <link rel="stylesheet" href="style.css">\n</head>\n<body>\n  <h1>Halo, Slate</h1>\n  <button id="btn">Panggil API</button>\n  <pre id="out"></pre>\n  <script src="script.js"></script>\n</body>\n</html>\n',
-    'style.css': 'body {\n  margin: 0;\n  min-height: 100vh;\n  display: grid;\n  place-content: center;\n  gap: 14px;\n  text-align: center;\n  font-family: system-ui, sans-serif;\n  background: #0b0b0b;\n  color: #fff;\n}\nbutton {\n  padding: 12px 24px;\n  border: 0;\n  border-radius: 99px;\n  font-size: 16px;\n}\npre {\n  margin: 0;\n  text-align: left;\n  color: #9be7b0;\n}\n',
-    'script.js': 'const btn = document.getElementById("btn");\nconst out = document.getElementById("out");\n\nbtn.onclick = async () => {\n  const res = await fetch("/api/hello?nama=Slate");\n  out.textContent = JSON.stringify(await res.json(), null, 2);\n};\n',
-    'api/hello.js': '// Backend gaya Vercel: dipanggil lewat fetch("/api/hello")\nmodule.exports = (req, res) => {\n  const nama = req.query.nama || "dunia";\n  res.status(200).json({\n    pesan: "Halo, " + nama + "!",\n    waktu: new Date().toISOString()\n  });\n};\n'
-  };
+  // Mulai dengan workspace kosong: pengguna menambahkan file dan bahasa sendiri.
   let st = null; try { st = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch {}
-  if (!st || !st.files || !Object.keys(st.files).length) st = { files: { ...DEF }, active: 'index.html' };
-  if (st.files[st.active] == null) st.active = Object.keys(st.files)[0];
+  if (!st || !st.files || typeof st.files !== 'object' || Array.isArray(st.files)) st = { files: {}, active: '' };
+  // Migrasikan workspace contoh lama yang belum pernah diedit ke workspace kosong.
+  // Hash exact menjaga file custom pengguna tetap aman/tidak ikut terhapus.
+  const legacySample = { 'api/hello.js': '54d21851', 'index.html': 'e390d398', 'script.js': '1682f0d2', 'style.css': '0ffb960a' };
+  const legacyNames = Object.keys(legacySample).sort(), savedNames = Object.keys(st.files).sort();
+  const sampleHash = text => { let h = 2166136261; for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(16).padStart(8, '0'); };
+  if (savedNames.length === legacyNames.length && savedNames.every((n, i) => n === legacyNames[i]) && savedNames.every(n => typeof st.files[n] === 'string' && sampleHash(st.files[n]) === legacySample[n])) {
+    st = { files: {}, active: '' };
+    try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {}
+  }
+  if (st.files[st.active] == null) st.active = Object.keys(st.files)[0] || '';
   let live = true, cons = [], lastK = '';
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} };
   const deb = (f, ms) => { let t; return () => { clearTimeout(t); t = setTimeout(f, ms); }; };
@@ -155,7 +159,7 @@
 .ide-body{position:relative;flex:1;min-height:0;display:flex}
 .ide-ex{display:none;flex-direction:column;flex:none;width:214px;margin:0 2px 10px 12px;border-radius:18px;background:rgba(0,0,0,.3);box-shadow:inset 0 0 0 1px rgba(255,255,255,.08);overflow:hidden}.ex .ide-ex{display:flex}
 .ide-exh{display:flex;align-items:center;justify-content:space-between;padding:8px 6px 2px 16px;font:600 12px Onest,sans-serif;color:var(--mute);letter-spacing:.06em;text-transform:uppercase}
-.ide-tree{flex:1;overflow:auto;padding:4px 8px 10px;scrollbar-width:thin}
+.ide-tree{flex:1;overflow:auto;padding:4px 8px 10px;scrollbar-width:thin}.ide-empty{padding:14px 10px;color:var(--mute);font:12.5px/1.6 Onest,sans-serif;text-align:center}
 .tr{display:flex;align-items:center;gap:6px;width:100%;border:0;background:none;color:var(--mute);padding:8px 10px 8px calc(10px + var(--d)*14px);border-radius:10px;font:500 13.5px Onest,sans-serif;text-align:left;cursor:pointer;white-space:nowrap;overflow:hidden}.tr span{overflow:hidden;text-overflow:ellipsis}
 .tr:hover{background:rgba(255,255,255,.07);color:#fff}.tr.on{background:rgba(255,255,255,.13);color:#fff;font-weight:600}.tr.dir{color:rgba(255,255,255,.88)}.tr svg{width:14px;height:14px;flex:none;transition:transform .15s}.tr.dir.c svg{transform:rotate(-90deg)}.hd .tr:not(.dir){padding-left:calc(30px + var(--d)*14px)}
 .ide-bd{display:none}
@@ -199,7 +203,7 @@
 <div class="ide-body ex" id="ide-body"><div class="ide-bd" id="ide-bd"></div>
 <aside class="ide-ex"><div class="ide-exh"><span>File</span><button class="ib sm" id="ide-add" title="File baru" aria-label="File baru"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button></div><div class="ide-tree" id="ide-tree"></div></aside>
 <div class="ide-mid"><div class="ide-path"><span class="ide-pt" id="ide-pt" title="Ubah nama"></span><button class="ib sm" id="ide-del" title="Hapus file" aria-label="Hapus file"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg></button></div>
-<div class="ide-main" id="ide-main" data-v="code"><div class="ide-ed"><pre class="ide-ln" id="ide-ln"></pre><div class="ide-wrap"><pre class="ide-hl" id="ide-hl"></pre><textarea class="ide-ta" id="ide-ta" wrap="off" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-label="Editor kode"></textarea></div></div>
+<div class="ide-main" id="ide-main" data-v="code"><div class="ide-ed"><pre class="ide-ln" id="ide-ln"></pre><div class="ide-wrap"><pre class="ide-hl" id="ide-hl"></pre><textarea class="ide-ta" id="ide-ta" wrap="off" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-label="Editor kode" placeholder="Workspace kosong. Klik + File untuk mulai membuat file…"></textarea></div></div>
 <div class="ide-pv"><iframe id="ide-fr" sandbox="allow-scripts allow-modals allow-forms" title="Pratinjau"></iframe><div class="ide-con" id="ide-con"></div></div></div>
 <div class="ide-agent" id="ide-agent-view"><div class="agent-task"><textarea id="agent-q" placeholder="Tulis tugas untuk Agent… mis. &quot;Buatkan halaman login&quot; atau &quot;Perbaiki error di script.js&quot;" aria-label="Tugas agent"></textarea><button class="agent-run" id="agent-run" aria-label="Jalankan agent"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.5.9l10-6.5a1 1 0 0 0 0-1.8l-10-6.5A1 1 0 0 0 8 5.5z"/></svg></button></div><div class="agent-body" id="agent-body"><div class="agent-empty">Agent bekerja langsung di file Editor ini.<br>Tulis tugas lalu tekan ▶. Perubahan bisa diterapkan langsung ke file.</div></div></div>
 <div class="ide-keys" id="ide-keys"></div></div></div></div>`;
@@ -218,12 +222,14 @@
     st.active.split('/').slice(0, -1).forEach((_, i, a) => { coll[a.slice(0, i + 1).join('/')] = false; });
     names.forEach(n => { const p = n.split('/'); let c = root; p.slice(0, -1).forEach((s, i) => { c = c.d[s] = c.d[s] || { d: {}, f: [], p: p.slice(0, i + 1).join('/') }; }); c.f.push(n); });
     const row = (c, dp) => Object.keys(c.d).sort().map(k => { const f = c.d[k], o = !coll[f.p]; return '<button class="tr dir' + (o ? '' : ' c') + '" style="--d:' + dp + '" data-d="' + esc(f.p) + '">' + CHEV + '<span>' + esc(k) + '</span></button>' + (o ? row(f, dp + 1) : ''); }).join('') + c.f.sort((a, b) => a.localeCompare(b)).map(n => '<button class="tr' + (n === st.active ? ' on' : '') + '" style="--d:' + dp + '" data-f="' + esc(n) + '"><span>' + esc(n.split('/').pop()) + '</span></button>').join('');
-    const t = $('#ide-tree'); t.classList.toggle('hd', names.some(n => n.includes('/'))); t.innerHTML = row(root, 0);
-    const p = st.active.split('/'), nm = p.pop(); $('#ide-pt').innerHTML = (p.length ? '<i>' + esc(p.join(' / ')) + ' /</i> ' : '') + esc(nm);
+    const t = $('#ide-tree'); t.classList.toggle('hd', names.some(n => n.includes('/')));
+    t.innerHTML = names.length ? row(root, 0) : '<div class="ide-empty">Belum ada file.<br>Tekan + untuk membuat file pertama.</div>';
+    const p = String(st.active || '').split('/'), nm = p.pop(); $('#ide-pt').innerHTML = names.length ? (p.length ? '<i>' + esc(p.join(' / ')) + ' /</i> ' : '') + esc(nm) : 'Workspace kosong';
     const on = t.querySelector('.on'); if (on && on.scrollIntoView) on.scrollIntoView({ block: 'nearest' });
   }
   function show(n) {
-    st.active = n; ta.value = st.files[n]; tree(); paint(); save();
+    st.active = n && st.files[n] != null ? n : Object.keys(st.files)[0] || '';
+    ta.value = st.active ? (st.files[st.active] || '') : ''; tree(); paint(); save();
     if (layer.classList.contains('open')) { const k = kind(); if (k !== lastK) { if (k === 'py' || k === 'note') { lastK = k; pv.classList.add('big'); fr.srcdoc = note(noteMsg()); } else run(); } }
   }
   function clog(t, m) { cons.push([t, m]); if (cons.length > 80) cons.shift(); con.innerHTML = cons.map(c => '<div class="' + (c[0] === 'err' ? 'e' : c[0] === 'warn' ? 'w' : '') + '">' + (c[0] === 'err' ? '✕ ' : '› ') + esc(c[1]) + '</div>').join(''); con.scrollTop = 1e9; }
@@ -330,9 +336,9 @@
     if (n == null) return; st.files[n.trim()] = ''; show(n.trim()); ta.focus(); if (isMob()) bd.classList.remove('ex');
   };
   async function delFile() {
-    if (Object.keys(st.files).length < 2) return toast('Minimal satu file');
+    if (!st.active || st.files[st.active] == null) return toast('Pilih file yang akan dihapus');
     if (!await sdlg.confirm('File ' + st.active + ' akan dihapus dari editor.', { title: 'Hapus file?', ok: 'Hapus', danger: true })) return;
-    delete st.files[st.active]; show(Object.keys(st.files)[0]); run();
+    delete st.files[st.active]; show(Object.keys(st.files)[0] || ''); run();
   }
   const isMob = () => matchMedia('(max-width:800px)').matches;
   $('#ide-tree').onclick = e => {
@@ -343,16 +349,19 @@
   $('#ide-bd').onclick = () => bd.classList.remove('ex');
   $('#ide-del').onclick = delFile;
   $('#ide-pt').onclick = async () => {
+    if (!st.active) return toast('Buat file dulu dengan tombol +');
     const o = st.active, n = await sdlg.prompt('Gunakan / untuk memasukkan ke folder, mis. api/users.js', { title: 'Ubah nama', value: o, ok: 'Simpan', maxlength: 60, validate: v => { v = v.trim(); return !NAMERX.test(v) ? 'Nama tidak valid (contoh: api/users.js)' : v !== o && st.files[v] != null ? 'File sudah ada' : ''; } });
     if (n == null || n.trim() === o) return; const nn = n.trim(), nf = {}; Object.keys(st.files).forEach(k => { nf[k === o ? nn : k] = st.files[k]; }); st.files = nf; show(nn); run();
   };
-  $('#ide-dl').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([ta.value], { type: 'text/plain' })); a.download = st.active.split('/').pop(); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); };
+  $('#ide-dl').onclick = () => { if (!st.active) return toast('Buat file dulu sebelum mengunduh'); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([ta.value], { type: 'text/plain' })); a.download = st.active.split('/').pop(); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); };
   $('#ide-ask').onclick = () => {
     const q = document.getElementById('q'); if (!q) return; close();
     q.value = 'Bantu perbaiki dan kembangkan kode ' + st.active + ' berikut:\n```' + ext(st.active) + '\n' + ta.value + '\n```\n'; q.dispatchEvent(new Event('input', { bubbles: true })); q.focus();
   };
   $('#ide-run').onclick = () => { run(); if (matchMedia('(max-width:800px)').matches) $('#ide-vt [data-v=pre]').click(); };
-  $('#ide-rst').onclick = async () => { if (!await sdlg.confirm('Semua file akan diganti dengan contoh awal.', { title: 'Reset editor?', ok: 'Reset', danger: true })) return; st = { files: { ...DEF }, active: 'index.html' }; show('index.html'); run(); };
+  $('#ide-rst').title = 'Kosongkan workspace';
+  $('#ide-rst').setAttribute('aria-label', 'Kosongkan workspace');
+  $('#ide-rst').onclick = async () => { if (!await sdlg.confirm('Semua file di Code Editor akan dihapus.', { title: 'Kosongkan workspace?', ok: 'Kosongkan', danger: true })) return; st = { files: {}, active: '' }; show(''); run(); };
   // ---------- Agent (langsung di Editor, tanpa panel terpisah) ----------
   const agView = $('#ide-agent-view'), agBody = $('#agent-body'), agQ = $('#agent-q'), agRun = $('#agent-run');
   let agOn = false, agBusy = false, agAc = null, agChanges = [];
@@ -378,8 +387,8 @@
   function agApplyChanges(changes) {
     // Terapkan satu batch ke state Code Editor agar agent benar-benar mengubah file IDE.
     changes.forEach(c => { if (c.action === 'delete') delete st.files[c.path]; else if (typeof c.content === 'string') st.files[c.path] = c.content; });
-    if (st.files[st.active] == null) st.active = Object.keys(st.files)[0] || 'index.html';
-    ta.value = st.files[st.active] || ''; tree(); paint(); save(); run();
+    if (st.files[st.active] == null) st.active = Object.keys(st.files)[0] || '';
+    ta.value = st.active ? (st.files[st.active] || '') : ''; tree(); paint(); save(); run();
   }
   function agRenderChanges() {
     const old = agBody.querySelector('.agent-files'); if (old) old.remove();
