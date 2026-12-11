@@ -22,7 +22,7 @@ module.exports = async (req, res) => {
 
   const ip = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || 'x';
   const now = Date.now(), arr = (hits.get(ip) || []).filter(t => now - t < 60000);
-  if (arr.length >= 8) return res.status(429).json({ error: 'Terlalu banyak permintaan agent, coba lagi sebentar' });
+  if (arr.length >= 8) return res.status(429).json({ error: 'Batas laju Slate tercapai. Coba lagi sebentar.' });
   if (hits.size > 2000) for (const [k, v] of hits) if (!v.length || now - v[v.length - 1] > 60000) hits.delete(k);
   arr.push(now); hits.set(ip, arr);
 
@@ -93,8 +93,8 @@ module.exports = async (req, res) => {
         const d = errorMessage(errData);
         const em = r.status === 429
           ? (/tokens?\s*(?:per\s*minute|\/\s*min|tpm)|requested\s+\d+\s+tokens?|token.{0,30}(?:limit|rate)/i.test(d)
-            ? 'Batas token Groq masih tercapai setelah penyesuaian otomatis. Kurangi ukuran workspace atau coba lagi sebentar.'
-            : 'Batas permintaan Groq tercapai. Coba lagi sebentar.' + retryHint(r))
+            ? 'Batas laju Slate (token) tercapai setelah penyesuaian otomatis. Kurangi ukuran workspace atau coba lagi sebentar.'
+            : 'Batas laju Slate tercapai. Coba lagi sebentar.' + retryHint(r))
           : 'Layanan AI menolak permintaan (' + r.status + ')' + (d ? ': ' + d.slice(0, 140) : '');
         sse(res, { type: 'error', message: em });
         return res.end();
