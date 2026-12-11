@@ -105,7 +105,7 @@
     const lastUser = [...cur.m].reverse().find(m => m.r === 'user');
     const codeTask = !!(lastUser && lastUser.code);
     if (codeTask && window.IDE) window.IDE.open();
-    const liveFiles = new Map();
+    const liveFiles = new Map(); let lastLiveSyncLength = 0, lastLiveSyncAt = 0;
     const el = bubble('a', '<div class="think">Sebentar, ya\u2026</div><div class="dots"><span></span><span></span><span></span></div>');
     FX.dots(el); busy = true; document.body.classList.add('busy'); ac = new AbortController(); let out = '', tm = 0, dirty = false;
     const near = () => msgs.scrollHeight - msgs.scrollTop - msgs.clientHeight < 140;
@@ -172,7 +172,14 @@
         while ((i = buf.indexOf('\n')) >= 0) {
           const ln = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
           if (!ln.startsWith('data:')) continue; const d = ln.slice(5).trim(); if (d === '[DONE]') continue;
-          try { const t = JSON.parse(d).choices[0].delta.content; if (t) { out += t; syncLiveFiles(out, false); sched(); } } catch (_) {}
+          try { const t = JSON.parse(d).choices[0].delta.content; if (t) {
+            out += t;
+            const syncEvery = Math.max(2048, Math.ceil(out.length / 64));
+            if (codeTask && out.length - lastLiveSyncLength >= syncEvery && Date.now() - lastLiveSyncAt >= 180) {
+              syncLiveFiles(out, false); lastLiveSyncLength = out.length; lastLiveSyncAt = Date.now();
+            }
+            sched();
+          } } catch (_) {}
         }
       }
       syncLiveFiles(out, true);
