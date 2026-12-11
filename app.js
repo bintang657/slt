@@ -252,7 +252,7 @@
       try {
         const r = await fetch('/api/skills');
         if (!r.ok) throw new Error('HTTP ' + r.status);
-        const data = await r.json(); skillCatalog = Array.isArray(data.skills) ? data.skills : []; skillLoaded = true;
+        const data = await r.json(); skillCatalog = Array.isArray(data.skills) ? data.skills.map(x => (x.description == null ? (x.description = x.description_id) : 0, x)) : []; skillLoaded = true;
         drawSkills();
       } catch (_) { $('#skills-list').innerHTML = '<div class="skills-empty">Katalog skill gagal dimuat. Periksa koneksi lalu buka kembali.</div>'; }
     } else drawSkills();

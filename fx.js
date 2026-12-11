@@ -39,6 +39,7 @@
       }, { passive: true });
     }
   }
+  document.addEventListener('visibilitychange', () => { if (document.documentElement.classList.contains('fx-lite')) return; document.hidden ? bg.pause() : bg.resume(); });
   // penjaga performa: FPS rendah -> latar berhenti, kaca tetap mulus
   (function () {
     let n = 0, t0 = performance.now(), low = 0;
