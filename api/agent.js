@@ -31,7 +31,6 @@ module.exports = async (req, res) => {
   if (!task) return res.status(400).json({ error: 'Tugas kosong' });
   const ws = A.snapshot(A.createWorkspace(b.files));
   const fileList = A.listFiles(ws);
-  if (!fileList.length) return res.status(400).json({ error: 'Workspace kosong. Buka Code Editor dan buat file dulu, atau lampirkan file kode.' });
 
   const model = process.env.GROQ_AGENT_MODEL || process.env.GROQ_MODEL || 'openai/gpt-oss-20b';
   const fallbackModel = model !== 'openai/gpt-oss-20b' ? 'openai/gpt-oss-20b' : null;
@@ -57,7 +56,9 @@ module.exports = async (req, res) => {
 
   const messages = [
     { role: 'system', content: BASE + '\n\n' + A.AGENT_SYSTEM },
-    { role: 'user', content: 'Tugas: ' + task + '\n\nWorkspace berisi ' + fileList.length + ' file: ' + fileList.map(f => f.path).join(', ') + '.\nMulai dengan memanggil plan, lalu jelajahi workspace dengan list_files/read_file sebelum mengubah apa pun.' }
+    { role: 'user', content: 'Tugas: ' + task + '\n\n' + (fileList.length
+      ? 'Workspace berisi ' + fileList.length + ' file: ' + fileList.map(f => f.path).join(', ') + '. Baca file yang relevan sebelum mengedit.'
+      : 'Workspace masih kosong. Buat file dan struktur proyek yang dibutuhkan dari awal. Pilih bahasa/jenis file dari permintaan pengguna; untuk UI web gunakan HTML, CSS, dan JavaScript agar bisa langsung dipratinjau di Code Editor.') + '\nMulai dengan memanggil plan, lalu jelajahi workspace dengan list_files/read_file sebelum mengubah apa pun.' }
   ];
 
   let useTools = true, finished = false, finalText = '', steps = 0, finishSummary = '';
@@ -111,7 +112,7 @@ module.exports = async (req, res) => {
           try { args = JSON.parse((tc.function && tc.function.arguments) || '{}'); } catch (e) { args = {}; }
           sse(res, { type: 'step', step: steps, tool: name, args: safeArgs(name, args) });
           const out = A.executeTool(ws, name, args);
-          if (out.fileChange) sse(res, { type: 'file', path: out.fileChange.path, action: out.fileChange.action });
+          if (out.fileChange) sse(res, { type: 'file', path: out.fileChange.path, action: out.fileChange.action, content: out.fileChange.action === 'delete' ? null : ws.files[out.fileChange.path] });
           sse(res, { type: 'result', step: steps, tool: name, ok: out.ok, summary: out.summary });
           messages.push({ role: 'tool', tool_call_id: tc.id, content: JSON.stringify(out.result).slice(0, 12000) });
           if (out.finished) { finished = true; finishSummary = (out.result && out.result.summary) || ''; }
@@ -125,7 +126,7 @@ module.exports = async (req, res) => {
       if (act) {
         sse(res, { type: 'step', step: steps, tool: act.tool, args: safeArgs(act.tool, act.args) });
         const out = A.executeTool(ws, act.tool, act.args);
-        if (out.fileChange) sse(res, { type: 'file', path: out.fileChange.path, action: out.fileChange.action });
+        if (out.fileChange) sse(res, { type: 'file', path: out.fileChange.path, action: out.fileChange.action, content: out.fileChange.action === 'delete' ? null : ws.files[out.fileChange.path] });
         sse(res, { type: 'result', step: steps, tool: act.tool, ok: out.ok, summary: out.summary });
         messages.push({ role: 'assistant', content: content.slice(0, 4000) });
         messages.push({ role: 'user', content: 'Hasil ' + act.tool + ': ' + JSON.stringify(out.result).slice(0, 12000) + '\nLanjutkan dengan aksi berikutnya, atau panggil finish bila selesai.' });

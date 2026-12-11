@@ -60,6 +60,24 @@ global.fetch = async (_url, options) => {
   assert.ok(rateError && rateError.message.includes('Batas laju Slate'), 'rate limit ditampilkan sebagai batas laju Slate');
   assert.ok(!rateError.message.includes('Groq'), 'provider tidak muncul di pesan rate limit');
 
+  // Workspace kosong valid: Agent bisa membuat file pertama dari prompt halaman utama.
+  const emptySteps = [
+    { name: 'plan', args: { steps: ['Buat halaman', 'Verifikasi file'] } },
+    { name: 'list_files', args: {} },
+    { name: 'write_file', args: { path: 'index.html', content: '<h1>Proyek baru</h1>' } },
+    { name: 'finish', args: { summary: 'Halaman dibuat.' } }
+  ];
+  global.fetch = async () => {
+    const item = emptySteps.shift();
+    return { ok: true, status: 200, headers: { get: () => null }, json: async () => ({ choices: [{ message: { tool_calls: [{ id: item.name, function: { name: item.name, arguments: JSON.stringify(item.args) } }] } }] }) };
+  };
+  const emptyChunks = [];
+  const emptyRes = { setHeader() {}, on() {}, write(chunk) { emptyChunks.push(chunk); }, end() {}, status(code) { this.statusCode = code; return this; }, json(body) { this.body = body; return this; } };
+  await handler({ method: 'POST', headers: { 'x-forwarded-for': '203.0.113.73' }, body: { task: 'buatkan code halaman baru', files: {} } }, emptyRes);
+  const emptyEvents = emptyChunks.map(x => x.trim()).filter(x => x.startsWith('data:')).map(x => JSON.parse(x.slice(5).trim()));
+  assert.ok(emptyEvents.some(e => e.type === 'file' && e.path === 'index.html' && e.content === '<h1>Proyek baru</h1>'), 'file baru dikirim live ke Code Editor');
+  assert.ok(emptyEvents.some(e => e.type === 'done'), 'agent menyelesaikan tugas dari workspace kosong');
+
   // Uji rate limit milik Slate (8 request/menit) pada response HTTP JSON.
   const localReq = { ...req, body: { task: '', files: {} } };
   const jsonRes = () => ({ setHeader() {}, on() {}, write() {}, end() {}, status(code) { this.statusCode = code; return this; }, json(body) { this.body = body; return this; } });
