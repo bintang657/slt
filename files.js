@@ -1,4 +1,4 @@
-/* Slate — lampiran. File apa pun dibaca di perangkat (jadi teks atau gambar), lalu dikirim ke AI.
+/* Slate — lampiran. File apa pun dibaca di perangkat (jadi teks atau gambar), lalu dikirim ke Slate.
    PDF, Word, Excel, PowerPoint, ZIP, dll. diekstrak di browser. Pustaka (pdf.js, JSZip, SheetJS)
    dimuat dari CDN hanya saat dibutuhkan, jadi tidak memperlambat buka app. */
 window.ATT = (function () {
