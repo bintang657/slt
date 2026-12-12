@@ -31,7 +31,11 @@ assert.match(ide, /id="ide-import"[\s\S]*id="ide-export"/, 'workspace supports r
 assert.match(ide, /const norm = \(base, src\)/, 'preview resolves nested frontend asset paths');
 assert.match(ide, /const WEBL = \{ html: 1, css: 1, js: 1 \}/, 'only frontend files activate the browser preview');
 assert.doesNotMatch(ide, /WEBL\[l\] \|\| hasHtml\(\)/, 'SQL files do not accidentally preview unrelated HTML');
-assert.match(ide, /v\.length > 240000/, 'large files skip expensive syntax highlighting');
+assert.match(ide, /HIGHLIGHT_LIMIT = 240000/, 'large files switch to plain text rendering');
+assert.match(ide, /LINE_VIRTUAL_AT = 15000/, 'line numbers are virtualized for large files');
+assert.match(ide, /size > 2 \* 1024 \* 1024/, 'oversized previews are guarded on low-end devices');
+assert.match(ide, /limit = 24000/, 'code questions use bounded excerpts for long files');
+assert.match(app, /syncEvery = Math\.max\(2048, Math\.ceil\(out\.length \/ 64\)\)/, 'streamed large code is synchronized in batches');
 assert.match(ide, /sandbox="allow-scripts allow-modals allow-forms"/, 'preview remains isolated without same-origin access');
 assert.doesNotMatch(html, /data-mode="agent"|mode-select|mode-help/, 'tidak menambahkan kembali pilihan mode Agent');
 console.log('Code task routing and live IDE tests passed');

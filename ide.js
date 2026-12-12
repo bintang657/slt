@@ -39,7 +39,7 @@
     if (!('indexedDB' in window)) { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} return; }
     clearTimeout(persistTimer);
     persistTimer = setTimeout(() => {
-      const snapshot = JSON.parse(JSON.stringify(st));
+      const snapshot = { files: { ...st.files }, active: st.active, savedAt: st.savedAt };
       writeStore(snapshot).catch(() => { try { localStorage.setItem(KEY, JSON.stringify(snapshot)); } catch {} });
     }, 180);
   }
@@ -205,7 +205,7 @@
 .ide-ln,.ide-hl,.ide-ta{margin:0;border:0;padding:14px 12px;font:13px/1.65 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;tab-size:2;white-space:pre;letter-spacing:0}
 .ide-ln{flex:none;width:44px;box-sizing:border-box;text-align:right;color:var(--mute);overflow:hidden;padding-left:4px;padding-right:8px;user-select:none;opacity:.45}
 .ide-wrap{position:relative;flex:1;min-width:0}.ide-hl,.ide-ta{position:absolute;inset:0;width:100%;height:100%;box-sizing:border-box}
-.ide-hl{overflow:hidden;pointer-events:none;color:#eeeeee}.ide-ta{background:transparent;-webkit-text-fill-color:transparent;color:transparent;caret-color:#fff;resize:none;outline:0;overflow:auto}.ide-ta::selection{background:rgba(255,255,255,.3)}
+.ide-hl{overflow:hidden;pointer-events:none;color:#eeeeee}.ide-ta{background:transparent;-webkit-text-fill-color:transparent;color:transparent;caret-color:#fff;resize:none;outline:0;overflow:auto}.ide-ta::selection{background:rgba(255,255,255,.3)}.ide-ed.large .ide-hl{display:none}.ide-ed.large .ide-ta{color:#eee;-webkit-text-fill-color:#eee}
 .ixc{color:#8a8a8a;font-style:italic}.ixs{color:#9be7b0}.ixk{color:#c9b6ff}.ixn{color:#ffcf8a}.ixt{color:#8fd0ff}.ixa{color:#ffb3c7}.ixp{color:#8fd0ff}.ixf{color:#82b1ff}.ixy{color:#7fe3d0}
 .ide-pv iframe{flex:1;min-height:0;width:100%;border:0;background:#fff}.ide-con{flex:none;height:96px;overflow:auto;padding:8px 14px;font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;color:var(--mute);border-top:1px solid rgba(255,255,255,.1);background:rgba(0,0,0,.5);white-space:pre-wrap;word-break:break-word}.ide-con:empty{display:none}.ide-con .e{color:#ff9a90}.ide-con .w{color:#ffd166}
 .ide-pv.big iframe{flex:.7}.ide-pv.big .ide-con{flex:1;height:auto;min-height:96px}
@@ -231,12 +231,27 @@
 <div class="ide-pv"><iframe id="ide-fr" sandbox="allow-scripts allow-modals allow-forms" title="Pratinjau"></iframe><div class="ide-con" id="ide-con"></div></div></div>
 <div class="ide-keys" id="ide-keys"></div></div></div></div>`;
   document.body.appendChild(layer);
-  const $ = s => layer.querySelector(s), ta = $('#ide-ta'), hlEl = $('#ide-hl'), ln = $('#ide-ln'), fr = $('#ide-fr'), con = $('#ide-con'), main = $('#ide-main'), pv = $('.ide-pv'), bd = $('#ide-body');
+  const $ = s => layer.querySelector(s), ta = $('#ide-ta'), hlEl = $('#ide-hl'), ln = $('#ide-ln'), ed = $('.ide-ed'), fr = $('#ide-fr'), con = $('#ide-con'), main = $('#ide-main'), pv = $('.ide-pv'), bd = $('#ide-body');
   const toast = t => { const e = document.getElementById('toast'); if (!e) return; e.textContent = t; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), 2000); };
+  const LINE_VIRTUAL_AT = 15000, HIGHLIGHT_LIMIT = 240000;
+  let virtualLineHeight;
+  function lineCount(text) { let n = 1; for (let i = 0; i < text.length; i++) if (text.charCodeAt(i) === 10) n++; return n; }
+  function virtualLines(total) {
+    const lh = virtualLineHeight || (virtualLineHeight = parseFloat(getComputedStyle(ta).lineHeight) || 21.45), first = Math.max(0, Math.floor(ta.scrollTop / lh)), offset = ta.scrollTop % lh;
+    const visible = Math.min(total - first, Math.ceil((ta.clientHeight || 500) / lh) + 3), nums = [];
+    for (let i = 0; i < visible; i++) nums.push(first + i + 1);
+    const width = Math.max(matchMedia('(max-width:800px)').matches ? 36 : 44, 12 + String(first + visible).length * 8);
+    if (ln.style.width !== width + 'px') ln.style.width = width + 'px';
+    ln.innerHTML = '<span style="display:block;transform:translateY(-' + offset + 'px)">' + nums.join('\n') + '</span>';
+  }
   function paint() {
-    const v = ta.value; hlEl.innerHTML = (v.length > 240000 ? esc(v) : hl(v, ext(st.active))) + '\n';
-    const n = v.split('\n').length; if (ln.dataset.n != n) { ln.dataset.n = n; ln.textContent = Array.from({ length: n }, (_, i) => i + 1).join('\n'); }
-    hlEl.scrollTop = ln.scrollTop = ta.scrollTop; hlEl.scrollLeft = ta.scrollLeft;
+    const v = ta.value, large = v.length > HIGHLIGHT_LIMIT; ed.classList.toggle('large', large);
+    if (!large) hlEl.innerHTML = hl(v, ext(st.active)) + '\n';
+    const n = large ? LINE_VIRTUAL_AT + 1 : lineCount(v);
+    if (n > LINE_VIRTUAL_AT) { ln.dataset.n = large ? '0' : n; ln.dataset.virtual = '1'; virtualLines(large ? Infinity : n); }
+    else if (ln.dataset.n != n || ln.dataset.virtual === '1') { ln.dataset.n = n; ln.dataset.virtual = '0'; ln.style.width = ''; ln.textContent = Array.from({ length: n }, (_, i) => i + 1).join('\n'); }
+    hlEl.scrollTop = ta.scrollTop; hlEl.scrollLeft = ta.scrollLeft;
+    if (ln.dataset.virtual !== '1') ln.scrollTop = ta.scrollTop;
   }
   const coll = {}, NAMERX = /^(?:[\w-]+\/)*(?:\.?[\w-][\w.-]*\.[A-Za-z0-9]{1,10}|\.[\w-]{1,20}|Dockerfile|Makefile)$/;
   const CHEV = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>';
@@ -251,9 +266,11 @@
     const on = t.querySelector('.on'); if (on && on.scrollIntoView) on.scrollIntoView({ block: 'nearest' });
   }
   function show(n) {
-    st.active = n && st.files[n] != null ? n : Object.keys(st.files)[0] || '';
+    const next = n && st.files[n] != null ? n : Object.keys(st.files)[0] || '';
+    if (next !== st.active) { ta.scrollTop = 0; ta.scrollLeft = 0; }
+    st.active = next;
     ta.value = st.active ? (st.files[st.active] || '') : ''; tree(); paint(); save();
-    if (layer.classList.contains('open')) { const k = kind(); if (k !== lastK) { if (k === 'py' || k === 'note') { lastK = k; pv.classList.add('big'); fr.srcdoc = note(noteMsg()); } else run(); } }
+    if (layer.classList.contains('open')) { const k = kind(); if (k === 'py' || k === 'note') { lastK = k; pv.classList.add('big'); fr.srcdoc = note(noteMsg()); } else run(); }
   }
   function clog(t, m) { cons.push([t, m]); if (cons.length > 80) cons.shift(); con.innerHTML = cons.map(c => '<div class="' + (c[0] === 'err' ? 'e' : c[0] === 'warn' ? 'w' : '') + '">' + (c[0] === 'err' ? '✕ ' : '› ') + esc(c[1]) + '</div>').join(''); con.scrollTop = 1e9; }
   // ---------- Pratinjau per bahasa ----------
@@ -284,16 +301,30 @@
   // (especially SQL/Python/backend files) must not accidentally show index.html.
   const kind = () => { const l = lg(st.active); if (l === 'md') return 'md'; if (ext(st.active) === 'svg') return 'svg'; if (l === 'py') return 'py'; if (WEBL[l]) return 'web'; return 'note'; };
   const noteMsg = () => kind() === 'py' ? 'Tekan ▶ untuk menjalankan Python' : 'Bahasa ' + (NM[lg(st.active)] || ext(st.active).toUpperCase()) + ' belum bisa dijalankan di browser. File tetap bisa diedit, diwarnai sintaksnya, diunduh, atau ditanyakan ke Slate lewat ✦.';
-  function run() {
-    cons = []; con.innerHTML = ''; const k = kind(), F = st.files[st.active] || ''; lastK = k;
-    pv.classList.toggle('big', k === 'py' || k === 'note');
+  const previewCost = () => kind() === 'web'
+    ? Object.keys(st.files).reduce((n, p) => n + (/^(html|css|js)$/.test(lg(p)) ? (st.files[p] || '').length : 0), 0)
+    : (kind() === 'note' ? 0 : (st.files[st.active] || '').length);
+  function run(force = false) {
+    cons = []; con.innerHTML = ''; const k = kind(), F = st.files[st.active] || '', size = previewCost(); lastK = k;
+    pv.classList.toggle('big', k === 'py' || k === 'note' || size > HIGHLIGHT_LIMIT);
+    if (size > 2 * 1024 * 1024) { fr.srcdoc = note('File/proyek terlalu besar untuk pratinjau browser. Kode tetap bisa diedit dan diunduh.'); return; }
+    if (size > HIGHLIGHT_LIMIT && !force) { fr.srcdoc = note('File besar. Tekan ▶ untuk memuat pratinjau secara manual.'); return; }
     fr.srcdoc = k === 'md' ? mdDoc(F) : k === 'svg' ? svgDoc(F) : k === 'py' ? pyDoc(F) : k === 'note' ? note(noteMsg()) : build();
   }
-  const runD = deb(() => { const k = kind(); if (k !== 'py' && k !== 'note') run(); }, 350), saveD = deb(save, 400);
+  const runD = deb(() => { const k = kind(); if (live && k !== 'py' && k !== 'note' && previewCost() <= HIGHLIGHT_LIMIT) run(); }, 350), saveD = deb(save, 400);
+  let largePreviewNotice = false;
   window.addEventListener('message', e => { if (e.source === fr.contentWindow && e.data && e.data.__ide) clog(e.data.t, e.data.m); });
-  const upd = () => { st.files[st.active] = ta.value; paint(); saveD(); if (live) runD(); };
+  const upd = () => {
+    st.files[st.active] = ta.value; paint(); saveD();
+    const size = previewCost();
+    if (size > HIGHLIGHT_LIMIT) { if (!largePreviewNotice) toast('File besar: tekan ▶ untuk memperbarui pratinjau.'); largePreviewNotice = true; }
+    else { largePreviewNotice = false; if (live) runD(); }
+  };
   ta.addEventListener('input', upd);
-  ta.addEventListener('scroll', () => { hlEl.scrollTop = ln.scrollTop = ta.scrollTop; hlEl.scrollLeft = ta.scrollLeft; }, { passive: true });
+  ta.addEventListener('scroll', () => {
+    hlEl.scrollTop = ta.scrollTop; hlEl.scrollLeft = ta.scrollLeft;
+    if (ln.dataset.virtual === '1') virtualLines(ln.dataset.n === '0' ? Infinity : (Number(ln.dataset.n) || 1)); else ln.scrollTop = ta.scrollTop;
+  }, { passive: true });
   const ins = (t, back = 0) => { ta.focus(); if (!document.execCommand('insertText', false, t)) ta.setRangeText(t, ta.selectionStart, ta.selectionEnd, 'end'); if (back) ta.setSelectionRange(ta.selectionStart - back, ta.selectionStart - back); upd(); };
   const L = () => lg(st.active), IU = () => /^(py|java|c|cpp|cs|php|kt|rs|swift|dart|scala)$/.test(L()) ? '    ' : '  ';
   const VOID = /^(area|base|br|col|embed|hr|img|input|link|meta|param|source|track|wbr)$/i;
@@ -352,7 +383,7 @@
     if (k[3] === 'tab') ins(IU()); else if (k[3] === 'out') indentLines(-1); else if (k[3] === 'cmt') toggleComment();
     else if (k[3] === 'undo' || k[3] === 'redo') { document.execCommand(k[3]); upd(); } else ins(k[1], k[2]);
   };
-  $('#ide-vt').onclick = e => { const b = e.target.closest('[data-v]'); if (!b) return; main.dataset.v = b.dataset.v; $('#ide-vt').querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c === b)); if (b.dataset.v === 'pre') run(); };
+  $('#ide-vt').onclick = e => { const b = e.target.closest('[data-v]'); if (!b) return; main.dataset.v = b.dataset.v; $('#ide-vt').querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c === b)); if (b.dataset.v === 'pre') run(true); };
   $('#ide-add').onclick = async () => {
     const dir = st.active.includes('/') ? st.active.slice(0, st.active.lastIndexOf('/') + 1) : '';
     const n = await sdlg.prompt('Bebas bahasa apa pun. Pakai / untuk folder, mis. api/users.js', { title: 'File baru', value: dir, placeholder: 'mis. main.py atau api/users.js', ok: 'Buat', maxlength: 60,
@@ -397,10 +428,15 @@
   };
   $('#ide-dl').onclick = () => { if (!st.active) return toast('Buat file dulu sebelum mengunduh'); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([ta.value], { type: 'text/plain' })); a.download = st.active.split('/').pop(); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); };
   $('#ide-ask').onclick = () => {
-    const q = document.getElementById('q'); if (!q) return; close();
-    q.value = 'Bisa bantu cek kode di ' + st.active + ' ini?\n```' + ext(st.active) + '\n' + ta.value + '\n```\n'; q.dispatchEvent(new Event('input', { bubbles: true })); q.focus();
+    const q = document.getElementById('q'); if (!q) return;
+    const all = ta.value, a = ta.selectionStart, b = ta.selectionEnd, selected = b > a, limit = 24000;
+    let code = selected ? all.slice(a, b) : all, clipped = false;
+    if (code.length > limit) { const start = selected ? 0 : Math.max(0, a - limit / 2), end = Math.min(code.length, start + limit); code = (start || selected ? '… awal potongan …\n' : '') + code.slice(start, end) + (end < (selected ? b - a : all.length) ? '\n… akhir potongan …' : ''); clipped = true; }
+    close();
+    q.value = 'Bisa bantu cek kode di ' + st.active + (selected ? ' yang saya pilih' : clipped ? ' di sekitar kursor (cuplikan)' : '') + '?\n```' + ext(st.active) + '\n' + code + '\n```\n';
+    q.dispatchEvent(new Event('input', { bubbles: true })); q.focus();
   };
-  $('#ide-run').onclick = () => { run(); if (matchMedia('(max-width:800px)').matches) $('#ide-vt [data-v=pre]').click(); };
+  $('#ide-run').onclick = () => { run(true); if (matchMedia('(max-width:800px)').matches) $('#ide-vt [data-v=pre]').click(); };
   $('#ide-rst').title = 'Kosongkan workspace';
   $('#ide-rst').setAttribute('aria-label', 'Kosongkan workspace');
   $('#ide-rst').onclick = async () => { if (!await sdlg.confirm('Semua file di Code Editor akan dihapus.', { title: 'Kosongkan workspace?', ok: 'Kosongkan', danger: true })) return; st = { files: {}, active: '' }; show(''); run(); };
@@ -459,7 +495,7 @@
         }
       }
       st.savedAt = Number(st.savedAt) || Date.now();
-      await writeStore(JSON.parse(JSON.stringify(st)));
+      await writeStore({ files: { ...st.files }, active: st.active, savedAt: st.savedAt });
     } catch {
       // Storage API/quota failure: keep the best-effort legacy fallback available.
       try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {}
