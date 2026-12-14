@@ -234,6 +234,7 @@ module.exports = async (req, res) => {
     res.setHeader('Cache-Control', 'no-cache, no-transform');
     res.setHeader('X-Slate-Search', searched ? '1' : '0');
     res.setHeader('X-Slate-Provider', 'groq');
+    res.setHeader('X-Slate-Provider', 'groq');
     for await (const chunk of r.body) res.write(chunk);
     res.end();
   } catch (e) {
