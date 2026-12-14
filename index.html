@@ -484,6 +484,30 @@ header h1{color:#34364b!important}
 }
 </style>
 
+
+<style id="slate-liquid-glass-depth-fix">
+/* Keep the iridescent backdrop visible behind translucent glass surfaces. */
+html,body{background:#f5f5fb!important}
+.bg{z-index:0!important;isolation:isolate!important}
+#app{position:relative!important;z-index:1!important}
+#drop,.skills-layer,.settings-layer,#scrim,#toast{z-index:60}
+#nav,.workarea,.cbox,.m,.preview-panel,.settings-panel,.skills-panel{
+  background-clip:padding-box;
+  -webkit-backdrop-filter:blur(28px) saturate(1.8)!important;
+  backdrop-filter:blur(28px) saturate(1.8)!important;
+}
+#nav,.workarea,.cbox,.preview-panel,.settings-panel,.skills-panel{
+  border:1px solid rgba(255,255,255,.88)!important;
+}
+#nav::after,.workarea::before,.cbox::before,.m::before{
+  pointer-events:none;
+}
+@media(max-width:760px){
+  #app{position:relative!important;z-index:1!important}
+  #nav{z-index:22!important}
+}
+</style>
+
 </head><body>
 <div class="bg"></div><div id="drop">Lepaskan file di sini untuk dilampirkan</div>
 <div id="app">
