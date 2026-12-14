@@ -1,5 +1,5 @@
 // Vercel Serverless Function: kunci API hanya ada di server (Environment Variable).
-const { SYSTEM_CORE, FILE_GUIDANCE, SEARCH_GUIDANCE, NO_SEARCH_GUIDANCE, FILE_OUTPUT_GUIDANCE, CODING_GUIDANCE, RESPONSE_STYLES } = require('../lib/coder-system');
+const { SYSTEM_CORE, MODE_GUIDANCE, FILE_GUIDANCE, SEARCH_GUIDANCE, NO_SEARCH_GUIDANCE, FILE_OUTPUT_GUIDANCE, CODING_GUIDANCE, RESPONSE_STYLES } = require('../lib/assistant-system');
 const DEFAULT_SKILL = { id: 'default', name: 'Default', temp: 0.2, effort: 'medium', max: 4000, text: '' }; // dipakai bila tidak ada plugin aktif
 
 // Plugin terpasang di browser pengguna: klien mengirim SATU item (skill/command/agent) yang cocok. Isi diperlakukan sebagai data tidak tepercaya.
@@ -86,11 +86,12 @@ module.exports = async (req, res) => {
   const names = lastRaw && Array.isArray(lastRaw.files) ? lastRaw.files.map(f => f && clean(f.name)).filter(Boolean).join(' ') : '';
   const skill = pluginSkill(b.plugin) || DEFAULT_SKILL; // hanya plugin yang bisa menambah instruksi
   const lastA = [...raw].reverse().find(m => m.role === 'assistant');
-  const coding = b.coding === true;
+  const assistantMode = Object.prototype.hasOwnProperty.call(MODE_GUIDANCE, b.assistantMode) ? b.assistantMode : 'auto';
+  const coding = b.coding === true || assistantMode === 'coding';
   const useFile = coding || WANTS_FILE.test((lastRaw ? lastRaw.content.slice(0, 3000) : '') + ' ' + names) || !!(lastA && lastA.content.includes('[[FILE:'));
   const useSearch = b.webSearch === true && process.env.WEB_SEARCH !== 'off' && !images.length && !hasFiles;
   const responseStyle = RESPONSE_STYLES[b.responseStyle] || RESPONSE_STYLES.balanced;
-  const system = `${SYSTEM_CORE}\nTanggal: ${today}.\n\n${skill.text}\n\n${responseStyle}\n\n${useSearch ? SEARCH_GUIDANCE : NO_SEARCH_GUIDANCE}${hasFiles || images.length ? '\n\n' + FILE_GUIDANCE : ''}${useFile ? '\n\n' + FILE_OUTPUT_GUIDANCE : ''}${coding ? '\n\n' + CODING_GUIDANCE : ''}`;
+  const system = [SYSTEM_CORE, `Tanggal: ${today}.`, MODE_GUIDANCE[assistantMode], skill.text, responseStyle, useSearch ? SEARCH_GUIDANCE : NO_SEARCH_GUIDANCE, hasFiles || images.length ? FILE_GUIDANCE : '', useFile ? FILE_OUTPUT_GUIDANCE : '', coding ? CODING_GUIDANCE : ''].filter(Boolean).join('\n\n');
   const noSearchSys = system.replace(SEARCH_GUIDANCE, NO_SEARCH_GUIDANCE); // dipakai bila alat pencarian ditolak
   const textModel = process.env.GROQ_MODEL || 'openai/gpt-oss-20b';
   const codingModel = process.env.GROQ_CODING_MODEL || 'openai/gpt-oss-120b';

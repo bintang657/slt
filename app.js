@@ -6,8 +6,8 @@
   const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
   const q = $('#q'), msgs = $('#msgs'), view = $('#view');
   const KEY = 'slate:v2', SETTINGS_KEY = 'slate:settings:v1';
-  let userSettings = { allowWebSearch: true, responseStyle: 'balanced' };
-  try { const s = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}'); userSettings = { allowWebSearch: s.allowWebSearch !== false, responseStyle: ['concise', 'balanced', 'detailed'].includes(s.responseStyle) ? s.responseStyle : 'balanced' }; } catch (_) {}
+  let userSettings = { allowWebSearch: true, responseStyle: 'balanced', assistantMode: 'auto' };
+  try { const s = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}'); userSettings = { allowWebSearch: s.allowWebSearch !== false, responseStyle: ['concise', 'balanced', 'detailed'].includes(s.responseStyle) ? s.responseStyle : 'balanced', assistantMode: ['auto', 'writing', 'learning', 'analysis', 'brainstorm'].includes(s.assistantMode) ? s.assistantMode : 'auto' }; } catch (_) {}
   const saveSettings = () => { try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(userSettings)); } catch (_) {} };
   let chats = [], cur = null, ac = null, busy = false;
   try { localStorage.removeItem('slate:mode'); } catch (_) {}
@@ -56,7 +56,8 @@
     chat: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>'
   };
   const greet = () => 'Mau dibantu apa?';
-  const EX_POOL = ["Debug error JavaScript berikut", "Review kode dan cari potensi bug", "Buat struktur proyek Node.js", "Jelaskan kode ini baris per baris", "Ubah kode ini jadi lebih singkat dan rapi", "Buatkan REST API sederhana dengan Express", "Kenapa aplikasiku lambat? Bantu cari penyebabnya", "Tulis unit test untuk fungsi berikut", "Jelaskan perbedaan async/await dan Promise", "Buat query SQL untuk laporan penjualan bulanan", "Rapikan regex ini dan jelaskan cara kerjanya", "Buat skrip Python untuk merapikan file CSV", "Jelaskan konsep closure dengan contoh sederhana", "Bantu rancang database untuk aplikasi toko online", "Ubah kode ini dari JavaScript ke TypeScript", "Buat halaman login yang rapi dengan HTML dan CSS", "Cara deploy proyek ke Vercel langkah demi langkah", "Tulis README yang bagus untuk proyekku", "Cari celah keamanan pada kode berikut", "Buat fungsi debounce dan jelaskan kegunaannya", "Ringkas teks berikut jadi poin-poin penting", "Bantu tulis email profesional untuk klien", "Beri ide nama dan slogan untuk proyek baru", "Jelaskan Git branch, merge, dan rebase dengan mudah", "Buat jadwal belajar pemrograman 30 hari", "Terjemahkan teks ini ke bahasa Inggris yang natural", "Jelaskan cara kerja API dan JSON untuk pemula", "Buat bot Telegram sederhana dengan Node.js", "Optimalkan performa halaman web saya", "Buat animasi CSS yang halus untuk tombol", "Bantu perbaiki pesan error 500 di server", "Jelaskan apa itu Docker dengan analogi sehari-hari", "Buat kalkulator sederhana dengan JavaScript", "Susun rencana fitur untuk aplikasi chat", "Jelaskan perbedaan SQL dan NoSQL", "Tulis caption menarik untuk promosi produk"];
+  const EX_POOL = ["Ringkas artikel ini jadi 5 poin utama", "Bantu tulis email yang hangat tapi profesional", "Jelaskan konsep fotosintesis dengan sederhana", "Buat rencana perjalanan 3 hari yang santai", "Terjemahkan kalimat ini agar terdengar natural", "Bantu susun menu makan seminggu yang praktis", "Apa yang perlu diperhatikan sebelum menyewa rumah?", "Buat jadwal belajar bahasa Inggris 20 menit sehari", "Analisis pro dan kontra dari pilihan ini", "Beri ide hadiah untuk teman yang suka membaca", "Tolong perbaiki tata bahasa dan alur tulisan ini", "Jelaskan inflasi dengan contoh sehari-hari", "Bantu buat daftar pertanyaan untuk wawancara kerja", "Susun rencana olahraga pemula di rumah", "Buat caption promosi yang singkat dan menarik", "Bandingkan dua opsi ini secara objektif", "Bantu pecah proyek besar ini jadi langkah kecil", "Jelaskan isi dokumen yang saya lampirkan", "Apa pertanyaan penting saat konsultasi dokter?", "Buat cerita pendek tentang hujan dan harapan", "Bantu rancang anggaran bulanan sederhana", "Jelaskan berita ini dengan bahasa yang mudah", "Beri beberapa ide aktivitas akhir pekan", "Bantu saya memahami hasil survei ini", "Buat presentasi ringkas tentang energi terbarukan", "Buat situs portfolio sederhana yang elegan", "Cari ide nama untuk kedai kopi kecil", "Bantu saya menyiapkan percakapan yang sulit", "Tulis ucapan ulang tahun yang personal", "Jelaskan perbedaan tabungan dan deposito"];
+
   const pickEX = () => { const a = EX_POOL.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a.slice(0, 3); };
   const codeIntent = /\b(?:buat(?:kan)?|bikin|tulis|implementasikan|tambahkan|perbaiki|debug|refactor|ubah|modifikasi|optimalkan|generate|build|create|fix|write|add|update|edit|develop|coding)\b/i;
   const codeTarget = /\b(?:kode|code|coding|program|aplikasi|app|website|web|landing\s?page|halaman|html|css|javascript|typescript|python|node(?:\.js)?|js|jsx|ts|tsx|py|java|go|rs|sql|script|fungsi|function|api|proyek|project|file|bug|error|kalkulator|calculator|todo|dashboard|login|form|database|bot|ui|ux|komponen|component|fitur|game|portfolio|widget|tema)\b/i;
@@ -139,7 +140,7 @@
         let r;
         try {
           r = await fetch('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ac.signal,
-            body: JSON.stringify({ coding: codeTask, webSearch: useWeb, responseStyle: lastUser.responseStyle || 'balanced', messages, plugin: PLG.pack((lastUser || {}).c) }) });
+            body: JSON.stringify({ coding: codeTask, assistantMode: codeTask ? 'coding' : (lastUser.assistantMode || 'auto'), webSearch: useWeb, responseStyle: lastUser.responseStyle || 'balanced', messages, plugin: PLG.pack((lastUser || {}).c) }) });
         } catch (e) {
           if (useWeb && !ac.signal.aborted) { toast('Pencarian web gagal; mencoba jawaban langsung…'); continue; }
           throw e;
@@ -202,7 +203,7 @@
     msgs.querySelector('.empty')?.remove(); $('#exs').innerHTML = ''; $('#ttl').textContent = cur.t;
     $$('.acts [data-last]').forEach(b => b.remove());
     const codeTask = isCodingTask(text + ' ' + files.map(f => f.name || '').join(' '));
-    const um = { r: 'user', c: text, responseStyle: userSettings.responseStyle };
+    const um = { r: 'user', c: text, responseStyle: userSettings.responseStyle, assistantMode: userSettings.assistantMode };
     if (files.length) um.f = files; if (codeTask) um.code = true;
     if (userSettings.allowWebSearch && $('#web-search').checked) um.webSearch = true;
     cur.m.push(um); save(); bubble('user', ATT.fl(files) + esc(text)); q.value = ''; q.style.height = ''; $('#web-search').checked = false; FX.send(); list();
@@ -251,14 +252,15 @@
     const text = cur.t + '\n\n' + cur.m.map(x => (x.r === 'user' ? 'Saya: ' : 'Slate: ') + (x.f && x.f.length ? '[' + x.f.map(f => f.name).join(', ') + '] ' : '') + x.c).join('\n\n');
     if (navigator.share) navigator.share({ title: cur.t, text }).catch(() => {}); else copy(text).then(() => toast('Percakapan tersalin'));
   }
-  const settingsLayer = $('#settings-layer'), searchAllowed = $('#setting-web-allowed'), styleSelect = $('#setting-style'), webToggle = $('#web-search');
-  const syncSettings = () => { searchAllowed.checked = userSettings.allowWebSearch; styleSelect.value = userSettings.responseStyle; webToggle.disabled = !userSettings.allowWebSearch; if (webToggle.disabled) webToggle.checked = false; };
+  const settingsLayer = $('#settings-layer'), searchAllowed = $('#setting-web-allowed'), styleSelect = $('#setting-style'), modeSelect = $('#setting-mode'), webToggle = $('#web-search');
+  const syncSettings = () => { searchAllowed.checked = userSettings.allowWebSearch; styleSelect.value = userSettings.responseStyle; modeSelect.value = userSettings.assistantMode; webToggle.disabled = !userSettings.allowWebSearch; if (webToggle.disabled) webToggle.checked = false; };
   const closeSettings = () => { settingsLayer.classList.remove('open'); settingsLayer.hidden = true; };
   $('#settings-nav').onclick = () => { nav(false); syncSettings(); settingsLayer.hidden = false; settingsLayer.classList.add('open'); $('#settings-close').focus(); };
   $('#settings-close').onclick = closeSettings;
   settingsLayer.onclick = e => { if (e.target === settingsLayer) closeSettings(); };
   searchAllowed.onchange = () => { userSettings.allowWebSearch = searchAllowed.checked; if (!userSettings.allowWebSearch) webToggle.checked = false; saveSettings(); syncSettings(); };
   styleSelect.onchange = () => { userSettings.responseStyle = ['concise', 'balanced', 'detailed'].includes(styleSelect.value) ? styleSelect.value : 'balanced'; saveSettings(); };
+  modeSelect.onchange = () => { userSettings.assistantMode = ['auto', 'writing', 'learning', 'analysis', 'brainstorm'].includes(modeSelect.value) ? modeSelect.value : 'auto'; saveSettings(); };
   addEventListener('keydown', e => { if (e.key === 'Escape' && !settingsLayer.hidden) closeSettings(); });
   syncSettings();
   q.oninput = () => { q.style.height = 'auto'; q.style.height = Math.min(q.scrollHeight, 220) + 'px'; if (busy) { $('#go').setAttribute('aria-label', q.value.trim() ? 'Pesan belum dikirim' : 'Hentikan proses AI'); $('#go').title = q.value.trim() ? 'Pesan tetap di kolom; kirim ulang setelah AI selesai' : 'Hentikan proses AI'; } };
