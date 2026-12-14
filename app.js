@@ -125,7 +125,7 @@
     FX.dots(el); setBusy(true); ac = new AbortController(); let out = '', tm = 0, dirty = false;
     const near = () => msgs.scrollHeight - msgs.scrollTop - msgs.clientHeight < 140;
     const paint = () => { tm = 0; if (!dirty) return; dirty = false; const s = near(); el.innerHTML = md(out); if (s) msgs.scrollTop = msgs.scrollHeight; };
-    const sched = () => { dirty = true; if (!tm) tm = setTimeout(() => requestAnimationFrame(paint), 50); };
+    const sched = () => { dirty = true; if (!tm) tm = setTimeout(() => requestAnimationFrame(paint), out.length > 12000 ? 140 : 85); };
     const flush = () => { clearTimeout(tm); paint(); };
     const syncLiveFiles = (source, final) => {
       if (!codeTask || !window.CodePreview || cur !== chat) return;
