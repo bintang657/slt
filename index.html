@@ -270,6 +270,53 @@ header{padding:8px 12px 6px}header h1{text-align:center}
 .bg::after{inset:-34%;opacity:.14;background:radial-gradient(ellipse at 55% 42%,rgba(255,255,255,.17),transparent 36%),radial-gradient(ellipse at 38% 78%,rgba(100,130,160,.16),transparent 40%);animation:slate-liquid-drift 34s ease-in-out infinite alternate-reverse}
 @keyframes slate-liquid-drift{0%{transform:translate3d(-2%,1%,0) scale(.96) rotate(0deg)}50%{transform:translate3d(2%,-1%,0) scale(1.04) rotate(8deg)}100%{transform:translate3d(-1%,-2%,0) scale(1) rotate(-6deg)}}
 @media(prefers-reduced-motion:reduce){.bg::before,.bg::after{animation:none!important}}
+</style><style id="slate-editorial-refresh">
+:root{--glass-line:rgba(255,255,255,.16);--glass-fill:rgba(255,255,255,.055)}
+.bg{background:radial-gradient(ellipse at 50% 0%,#17191d 0%,#08090b 38%,#000 76%)}
+#app{gap:16px;padding:14px;grid-template-columns:272px minmax(0,1fr)}
+#nav{border:1px solid var(--glass-line);background:linear-gradient(155deg,rgba(255,255,255,.105),rgba(255,255,255,.025) 52%),rgba(13,14,16,.76);border-radius:26px;padding:16px 12px}
+#nav .brand{padding:4px 8px 18px;font-size:21px;letter-spacing:-.055em}
+#nav .brand .logo{width:42px;height:42px}
+#nav .sbi{height:46px;padding:0 13px;font-size:14px;letter-spacing:-.01em}
+#nav .sbi:hover,#nav .hit:hover{background:rgba(255,255,255,.095)}
+main{border:1px solid rgba(255,255,255,.075);border-radius:28px;background:linear-gradient(160deg,rgba(255,255,255,.025),transparent 38%),rgba(8,9,11,.28);padding:0 18px 14px}
+header{min-height:66px;padding:8px 4px 12px}
+header h1{font:600 14px Onest,sans-serif;letter-spacing:.025em;color:rgba(255,255,255,.78)}
+.workarea{border:1px solid rgba(255,255,255,.09);border-radius:24px;overflow:hidden;background:rgba(255,255,255,.018)}
+.chatpane{background:transparent}
+#msgs{padding-top:24px;padding-bottom:22px;gap:20px}
+.empty{max-width:680px;font-size:15px;line-height:1.8;color:rgba(245,246,248,.68)}
+.hi{font-size:clamp(30px,4vw,48px);line-height:1.13;letter-spacing:-.065em;text-wrap:balance}
+.empty .eh .logo{width:104px;height:104px;min-width:104px;filter:drop-shadow(0 8px 28px rgba(255,255,255,.12))}
+.m{border:1px solid rgba(255,255,255,.12);background:linear-gradient(145deg,rgba(255,255,255,.105),rgba(255,255,255,.035)),rgba(23,24,27,.66);box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 14px 36px rgba(0,0,0,.18);line-height:1.75}
+.m.u{background:linear-gradient(145deg,rgba(255,255,255,.2),rgba(255,255,255,.09));border-color:rgba(255,255,255,.19)}
+.cbox{border:1px solid rgba(255,255,255,.2);background:linear-gradient(145deg,rgba(255,255,255,.12),rgba(255,255,255,.035) 55%),rgba(18,19,22,.78);box-shadow:inset 0 1px 0 rgba(255,255,255,.24),0 18px 48px rgba(0,0,0,.35)}
+.cbox textarea{padding:18px 20px 6px;min-height:58px;font-size:15px;line-height:1.6}
+.cbox textarea:focus{outline:none}
+.tb{padding:5px 12px 12px}
+.tb .ic{transition:transform .2s ease,background .2s ease}
+.tb .ic:hover{transform:translateY(-2px)}
+#exs{gap:9px;margin-top:16px;max-width:780px}
+#exs .chip{border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.045);box-shadow:none;border-radius:15px;padding:10px 14px;font-size:12.5px;color:rgba(255,255,255,.8)}
+#exs .chip:hover{background:rgba(255,255,255,.11);border-color:rgba(255,255,255,.28)}
+.preview-panel{border-left:1px solid rgba(255,255,255,.1)}
+.settings-panel,.skills-panel{border:1px solid rgba(255,255,255,.22);background:linear-gradient(145deg,rgba(255,255,255,.16),rgba(255,255,255,.035) 52%),rgba(17,18,21,.94);box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 30px 100px rgba(0,0,0,.65)}
+button,.chip,.sbi,.ic{transition:background .2s ease,border-color .2s ease,transform .2s ease}
+button:active,.chip:active{transform:scale(.98)}
+@media(max-width:760px){
+#app{padding:0;gap:0}main{border:0;border-radius:0;padding:0 8px 0}
+.workarea{border-radius:22px;border-left:0;border-right:0}
+header{min-height:58px;padding:7px 8px}
+#msgs{padding:16px 12px}
+.empty .eh .logo{width:112px;height:112px;min-width:112px}
+.hi{font-size:clamp(27px,8vw,36px)}
+.m{max-width:96%;padding:12px 14px}
+.bar{padding:0 8px max(10px,env(safe-area-inset-bottom))}
+.cbox{border-radius:23px}
+#exs{padding:0 8px;margin-top:12px}
+#view.fresh #exs .chip{padding:11px 13px}
+}
+@media(prefers-reduced-motion:reduce){button,.chip,.sbi,.ic{transition:none!important}}
 </style></head><body>
 <div class="bg"></div><div id="drop">Lepaskan file di sini untuk dilampirkan</div>
 <div id="app">
