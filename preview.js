@@ -58,9 +58,11 @@
     else if (!renderTimer) renderTimer = setTimeout(() => render(false), 320);
   };
   const restore = (messages = []) => {
-    const lastUser = [...messages].reverse().find(m => m.r === 'user');
-    if (!lastUser?.code) { hide(); return; }
-    const answer = messages.slice(messages.lastIndexOf(lastUser) + 1).reverse().find(m => m.r === 'a');
+    let codeIndex = -1;
+    for (let i = messages.length - 1; i >= 0; i--) if (messages[i].r === 'user' && messages[i].code) { codeIndex = i; break; }
+    if (codeIndex < 0) { hide(); return; }
+    const answers = messages.slice(codeIndex + 1).filter(m => m.r === 'a');
+    const answer = [...answers].reverse().find(m => Object.keys(core.parse(m.c)).length) || answers[answers.length - 1];
     show();
     source = answer ? answer.c : '';
     if (answer) render(true);

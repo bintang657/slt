@@ -19,6 +19,12 @@
   const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'); // kutip ikut di-escape agar tidak bisa menyuntik atribut di href
   const toast = t => { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), 1800); };
   ATT.toast = toast; OUT.toast = toast;
+  const setBusy = value => {
+    busy = !!value; document.body.classList.toggle('busy', busy);
+    q.placeholder = busy ? 'AI sedang bekerja — pesan tetap di kolom; kirim lagi setelah selesai' : 'Tulis pesan atau lampirkan file…';
+    $('#go').setAttribute('aria-label', busy ? (q.value.trim() ? 'Pesan belum dikirim' : 'Hentikan proses AI') : 'Kirim');
+    $('#go').title = busy ? (q.value.trim() ? 'Pesan tetap di kolom; kirim ulang setelah AI selesai' : 'Hentikan proses AI') : 'Kirim pesan';
+  };
   const copy = t => (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast('Sudah disalin.'), () => toast('Tidak bisa menyalin.'));
   const inl = s => s.replace(/(^|[^`])`([^`\n]+)`/g, '$1<code>$2</code>').replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>').replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
   const isRow = l => /^\s*\|.+\|\s*$/.test(l);
@@ -94,32 +100,35 @@
       const d = document.createElement('div'); d.className = 'hit' + (cur && cur.id === c.id ? ' on' : ''); d.dataset.id = c.id; d.style.setProperty('--i', Math.min(items.indexOf(c), 12));
       d.innerHTML = '<span class="e">' + SV.chat + '</span><div><b></b></div><span class="ha"><button aria-label="Hapus">' + SV.x + '</button></span>';
       d.querySelector('b').textContent = c.t;
-      d.onclick = e => { if (e.target.closest('.ha')) { chats = chats.filter(z => z.id !== c.id); dropChat(c); save(); if (cur && cur.id === c.id) cur = null; render(); return; } if (busy) return; if (cur && cur !== c && !cur.m.length) chats = chats.filter(z => z !== cur); cur = c; render(); nav(false); };
+      d.onclick = e => { if (busy) { toast('Tunggu sampai AI selesai agar hasilnya tersimpan sebelum berpindah atau menghapus chat.'); return; } if (e.target.closest('.ha')) { chats = chats.filter(z => z.id !== c.id); dropChat(c); save(); if (cur && cur.id === c.id) cur = null; render(); return; } if (cur && cur !== c && !cur.m.length) chats = chats.filter(z => z !== cur); cur = c; render(); nav(false); };
       hl.appendChild(d);
     });
     FX.list(hl);
   }
   function nav(open) { if (innerWidth <= 760) document.body.classList.toggle('nav-open', open); else document.body.classList.toggle('nosb', !open); }
-  function newChat() { if (ac) ac.abort(); ATT.clear(); if (cur && !cur.m.length) { chats = chats.filter(c => c !== cur); save(); } cur = null; q.value = ''; render(); nav(false); }
+  function newChat() {
+    if (busy) { toast('AI masih mengerjakan pesan ini. Hasilnya tetap di chat; tunggu sampai selesai sebelum memulai chat baru.'); return; }
+    ATT.clear(); if (cur && !cur.m.length) { chats = chats.filter(c => c !== cur); save(); } cur = null; q.value = ''; render(); nav(false);
+  }
 
   async function ask() {
-    const lastUser = [...cur.m].reverse().find(m => m.r === 'user');
+    const chat = cur;
+    const lastUser = [...chat.m].reverse().find(m => m.r === 'user');
     const codeTask = !!(lastUser && lastUser.code);
-    if (codeTask) window.CodePreview?.restore(cur.m);
-    else window.CodePreview?.hide();
+    if (codeTask) window.CodePreview?.restore(chat.m);
     let lastPreviewSyncLength = 0, lastPreviewSyncAt = 0;
     const el = bubble('a', '<div class="think">Sebentar, ya\u2026</div><div class="dots"><span></span><span></span><span></span></div>');
-    FX.dots(el); busy = true; document.body.classList.add('busy'); ac = new AbortController(); let out = '', tm = 0, dirty = false;
+    FX.dots(el); setBusy(true); ac = new AbortController(); let out = '', tm = 0, dirty = false;
     const near = () => msgs.scrollHeight - msgs.scrollTop - msgs.clientHeight < 140;
     const paint = () => { tm = 0; if (!dirty) return; dirty = false; const s = near(); el.innerHTML = md(out); if (s) msgs.scrollTop = msgs.scrollHeight; };
     const sched = () => { dirty = true; if (!tm) tm = setTimeout(() => requestAnimationFrame(paint), 50); };
     const flush = () => { clearTimeout(tm); paint(); };
     const syncLiveFiles = (source, final) => {
-      if (!codeTask || !window.CodePreview) return;
+      if (!codeTask || !window.CodePreview || cur !== chat) return;
       window.CodePreview.update(source, !!final);
     };
     try {
-      const messages = await ATT.pack(cur.m.slice(-20));
+      const messages = await ATT.pack(chat.m.slice(-20));
       const r = await fetch('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ac.signal,
         body: JSON.stringify({ coding: codeTask, messages, plugin: PLG.pack((lastUser || {}).c) }) });
       if (!r.ok) { let e = ''; try { e = (await r.json()).error; } catch (_) {} throw new Error(e || 'Kode ' + r.status); }
@@ -151,12 +160,14 @@
         const a = document.createElement('div'); a.className = 'acts'; a.innerHTML = '<button class="rg" data-a="rg" aria-label="Ulangi">' + SV.rg + '</button>'; a.onclick = () => regen(); el.appendChild(a);
       }
     }
-    busy = false; document.body.classList.remove('busy');
-    if (out && cur) { cur.m.push({ r: 'a', c: out }); save(); actions(el, out, true); }
+    setBusy(false);
+    if (out) { chat.m.push({ r: 'a', c: out }); save(); actions(el, out, true); }
+    else if (ac && ac.signal.aborted) { el.innerHTML = '<div class="think">Proses dihentikan. Prompt tetap tersimpan di riwayat chat.</div>'; }
     LQ.scan(msgs);
   }
   function send(text) {
-    text = (text || '').trim(); if (busy) return;
+    text = (text || '').trim();
+    if (busy) { if (text) toast('Pesan belum dikirim: AI sedang bekerja. Pesan tetap di kolom; kirim lagi setelah selesai.'); return; }
     if (text.length > 30000) toast('Pesan ini panjang. Sebagian mungkin terpotong; lebih baik lampirkan sebagai file.');
     const st = ATT.state(); if (st.loading) return toast('Sebentar, filenya masih dibuka\u2026');
     if (!text && !st.ok) { if (st.bad) toast('File ini tidak bisa dibuka.'); return; }
@@ -213,9 +224,9 @@
     const text = cur.t + '\n\n' + cur.m.map(x => (x.r === 'user' ? 'Saya: ' : 'Slate: ') + (x.f && x.f.length ? '[' + x.f.map(f => f.name).join(', ') + '] ' : '') + x.c).join('\n\n');
     if (navigator.share) navigator.share({ title: cur.t, text }).catch(() => {}); else copy(text).then(() => toast('Percakapan tersalin'));
   }
-  q.oninput = () => { q.style.height = 'auto'; q.style.height = Math.min(q.scrollHeight, 220) + 'px'; };
+  q.oninput = () => { q.style.height = 'auto'; q.style.height = Math.min(q.scrollHeight, 220) + 'px'; if (busy) { $('#go').setAttribute('aria-label', q.value.trim() ? 'Pesan belum dikirim' : 'Hentikan proses AI'); $('#go').title = q.value.trim() ? 'Pesan tetap di kolom; kirim ulang setelah AI selesai' : 'Hentikan proses AI'; } };
   q.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && innerWidth > 760) { e.preventDefault(); send(q.value); } };
-  $('#go').onclick = () => busy ? ac.abort() : send(q.value);
+  $('#go').onclick = () => { if (!busy) return send(q.value); if (q.value.trim()) return send(q.value); if (ac) { ac.abort(); toast('Menghentikan proses…'); } };
   $('#nc2').onclick = $('#clr').onclick = newChat;
   $('#hbtn').onclick = () => nav(true); $('#sbc').onclick = $('#scrim').onclick = () => nav(false);
   $('#hq').oninput = list;
