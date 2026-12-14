@@ -276,3 +276,66 @@ kbd{background:rgba(90,111,146,.1)!important;color:#5c6b82!important}
 @media(prefers-reduced-transparency:reduce){
  #nav,.workarea,.m,.cbox,.settings-panel,.skills-panel,.preview-panel{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;background-color:rgba(255,255,255,.96)!important}
 }
+
+
+/* ===== Visible Liquid Glass: stronger refraction and surface separation ===== */
+:root{
+  --glass-blur:blur(20px) saturate(1.38);
+  --glass-edge:rgba(255,255,255,.82);
+  --glass-edge-soft:rgba(91,113,149,.2);
+  --glass-shadow:0 18px 48px rgba(55,75,110,.14),inset 0 1px 0 rgba(255,255,255,.96),inset 0 -1px 0 rgba(113,139,180,.08);
+}
+html,body{background:#edf1f7!important}
+.bg{
+  background:
+    radial-gradient(ellipse at 8% 10%,rgba(161,190,235,.38),transparent 34%),
+    radial-gradient(ellipse at 92% 22%,rgba(205,220,245,.58),transparent 36%),
+    radial-gradient(ellipse at 48% 92%,rgba(187,207,237,.3),transparent 42%),
+    linear-gradient(145deg,#f3f6fb 0%,#e9eef6 52%,#f5f7fb 100%)!important;
+}
+#nav{
+  background:linear-gradient(132deg,rgba(255,255,255,.76),rgba(255,255,255,.36) 48%,rgba(224,234,249,.42)),rgba(255,255,255,.4)!important;
+  border:1px solid rgba(255,255,255,.9)!important;
+  box-shadow:0 18px 48px rgba(52,72,108,.16),inset 0 1px 0 #fff,inset 0 -1px 0 rgba(110,139,184,.13)!important;
+  -webkit-backdrop-filter:var(--glass-blur)!important;backdrop-filter:var(--glass-blur)!important;
+}
+.workarea{
+  background:linear-gradient(138deg,rgba(255,255,255,.68),rgba(255,255,255,.34) 48%,rgba(225,235,249,.38)),rgba(255,255,255,.34)!important;
+  border:1px solid rgba(255,255,255,.9)!important;
+  box-shadow:0 20px 54px rgba(52,72,108,.13),inset 0 1px 0 #fff,inset 0 -1px 0 rgba(105,132,175,.12)!important;
+  -webkit-backdrop-filter:var(--glass-blur)!important;backdrop-filter:var(--glass-blur)!important;
+}
+.m{
+  background:linear-gradient(135deg,rgba(255,255,255,.76),rgba(255,255,255,.42) 58%,rgba(224,234,248,.42)),rgba(255,255,255,.4)!important;
+  border:1px solid rgba(255,255,255,.94)!important;
+  box-shadow:0 10px 30px rgba(52,72,108,.11),inset 0 1px 0 #fff,inset 0 -1px 0 rgba(103,130,174,.1)!important;
+  -webkit-backdrop-filter:blur(16px) saturate(1.35)!important;backdrop-filter:blur(16px) saturate(1.35)!important;
+}
+.m.u{
+  background:linear-gradient(135deg,rgba(255,255,255,.78),rgba(214,229,250,.52)),rgba(229,239,253,.48)!important;
+  border-color:rgba(166,190,226,.58)!important;
+}
+.cbox{
+  background:linear-gradient(135deg,rgba(255,255,255,.78),rgba(255,255,255,.46) 52%,rgba(224,235,250,.48)),rgba(255,255,255,.46)!important;
+  border:1px solid rgba(255,255,255,.96)!important;
+  box-shadow:0 18px 44px rgba(50,70,106,.17),inset 0 1px 0 #fff,inset 0 -1px 0 rgba(104,133,180,.14)!important;
+  -webkit-backdrop-filter:var(--glass-blur)!important;backdrop-filter:var(--glass-blur)!important;
+}
+.chip,#exs .chip,.tb .ic,.ic,#hbtn,#clr,.settings-close,.cp,.acts button,.ofb,.preview-refresh{
+  background:linear-gradient(135deg,rgba(255,255,255,.82),rgba(230,238,249,.48))!important;
+  border-color:rgba(128,151,188,.25)!important;
+  box-shadow:0 5px 16px rgba(57,77,112,.09),inset 0 1px 0 #fff!important;
+  -webkit-backdrop-filter:blur(14px) saturate(1.3)!important;backdrop-filter:blur(14px) saturate(1.3)!important;
+}
+.preview-panel,.ofc,.fc,.settings-panel,.skills-panel{
+  background:linear-gradient(135deg,rgba(255,255,255,.78),rgba(239,245,253,.52) 60%,rgba(222,233,249,.46))!important;
+  border-color:rgba(255,255,255,.94)!important;
+  box-shadow:0 20px 56px rgba(52,72,108,.16),inset 0 1px 0 #fff,inset 0 -1px 0 rgba(103,130,174,.1)!important;
+  -webkit-backdrop-filter:blur(22px) saturate(1.38)!important;backdrop-filter:blur(22px) saturate(1.38)!important;
+}
+.settings-layer,.skills-layer{background:rgba(58,75,103,.24)!important;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+@media(max-width:760px){
+  #nav{background:linear-gradient(135deg,rgba(255,255,255,.82),rgba(230,238,250,.58))!important}
+  .workarea{background:linear-gradient(135deg,rgba(255,255,255,.62),rgba(232,240,251,.34))!important}
+  .cbox{background:linear-gradient(135deg,rgba(255,255,255,.82),rgba(231,239,251,.55))!important}
+}
