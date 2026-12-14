@@ -14,7 +14,7 @@
     try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {}
   }
   if (st.files[st.active] == null) st.active = Object.keys(st.files)[0] || '';
-  let live = true, cons = [], lastK = '', revision = 0, persistTimer;
+  let live = true, cons = [], lastK = '', persistTimer, readyPromise = Promise.resolve(), readyDone = false, storageWarned = false, pyPendingCode = '';
   let dbPromise;
   const openStore = () => {
     if (!('indexedDB' in window)) return Promise.reject(new Error('IndexedDB unavailable'));
@@ -34,17 +34,35 @@
       tx.oncomplete = resolve; tx.onerror = () => reject(tx.error || new Error('Workspace save failed')); tx.onabort = () => reject(tx.error || new Error('Workspace save aborted'));
     });
   };
+  const snapshotState = () => ({ files: { ...st.files }, active: st.active, savedAt: st.savedAt });
+  const warnStorage = () => { if (storageWarned) return; storageWarned = true; toast('Penyimpanan gagal. Unduh salinan proyek agar perubahan tidak hilang.'); };
+  const persistNow = async () => {
+    const snapshot = snapshotState();
+    try {
+      if (!('indexedDB' in window)) throw new Error('IndexedDB unavailable');
+      await writeStore(snapshot);
+    } catch {
+      try { localStorage.setItem(KEY, JSON.stringify(snapshot)); }
+      catch { warnStorage(); }
+    }
+  };
   const save = () => {
-    st.savedAt = Date.now(); revision++;
-    if (!('indexedDB' in window)) { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} return; }
+    st.savedAt = Date.now();
+    if (!('indexedDB' in window)) { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch { warnStorage(); } return; }
     clearTimeout(persistTimer);
-    persistTimer = setTimeout(() => {
-      const snapshot = { files: { ...st.files }, active: st.active, savedAt: st.savedAt };
-      writeStore(snapshot).catch(() => { try { localStorage.setItem(KEY, JSON.stringify(snapshot)); } catch {} });
-    }, 180);
-  }
-  const deb = (f, ms) => { let t; return () => { clearTimeout(t); t = setTimeout(f, ms); }; };
-  const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    persistTimer = setTimeout(() => { persistTimer = null; persistNow(); }, 180);
+  };
+  const flushSave = () => {
+    if (persistTimer) { clearTimeout(persistTimer); persistTimer = null; }
+    const snapshot = snapshotState();
+    // A small synchronous shadow protects recent edits from abrupt mobile tab eviction.
+    try { const text = JSON.stringify(snapshot); if (text.length <= 1024 * 1024) localStorage.setItem(KEY, text); } catch {}
+    persistNow();
+  };
+  window.addEventListener('pagehide', flushSave);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushSave(); });
+  const deb = (f, ms) => { let t; const call = () => { clearTimeout(t); t = setTimeout(f, ms); }; call.cancel = () => { clearTimeout(t); t = null; }; return call; };
+  const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   const sp = (c, m) => '<span class="ix' + c + '">' + m + '</span>';
   const RX = {
     css: [/(\/\*[\s\S]*?\*\/)|("[^"\n]*"|'[^'\n]*')|([\w-]+)(?=\s*:)|(#[0-9a-fA-F]{3,8}\b|-?\d+\.?\d*(?:px|em|rem|%|vh|vw|s|ms|deg)?)|(@[\w-]+)/g, ['c', 's', 'p', 'n', 'k']],
@@ -253,12 +271,15 @@
     hlEl.scrollTop = ta.scrollTop; hlEl.scrollLeft = ta.scrollLeft;
     if (ln.dataset.virtual !== '1') ln.scrollTop = ta.scrollTop;
   }
-  const coll = {}, NAMERX = /^(?:[\w-]+\/)*(?:\.?[\w-][\w.-]*\.[A-Za-z0-9]{1,10}|\.[\w-]{1,20}|Dockerfile|Makefile)$/;
+  const coll = Object.create(null), NAMERX = /^(?:[\w-]+\/)*(?:\.?[\w-][\w.-]*\.[A-Za-z0-9]{1,10}|\.[\w-]{1,20}|Dockerfile|Makefile)$/;
+  const validName = n => window.SlateProject && window.SlateProject.validName ? window.SlateProject.validName(n) : typeof n === 'string' && n.length <= 120 && n.split('/').length <= 9 && NAMERX.test(n);
+  const pathConflict = (name, except = '') => Object.keys(st.files).some(p => p !== except && p !== name && (p.startsWith(name + '/') || name.startsWith(p + '/')));
+  const expandFolders = path => { if (validName(path)) path.split('/').slice(0, -1).forEach((_, i, a) => { delete coll[a.slice(0, i + 1).join('/')]; }); };
   const CHEV = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>';
   function tree() {
-    const root = { d: {}, f: [] }, names = Object.keys(st.files);
-    st.active.split('/').slice(0, -1).forEach((_, i, a) => { coll[a.slice(0, i + 1).join('/')] = false; });
-    names.forEach(n => { const p = n.split('/'); let c = root; p.slice(0, -1).forEach((s, i) => { c = c.d[s] = c.d[s] || { d: {}, f: [], p: p.slice(0, i + 1).join('/') }; }); c.f.push(n); });
+    const root = { d: Object.create(null), f: [] }, names = Object.keys(st.files);
+    expandFolders(st.active);
+    names.forEach(n => { if (!validName(n)) { root.f.push(n); return; } const p = n.split('/'); let c = root; p.slice(0, -1).forEach((s, i) => { if (!Object.prototype.hasOwnProperty.call(c.d, s)) c.d[s] = { d: Object.create(null), f: [], p: p.slice(0, i + 1).join('/') }; c = c.d[s]; }); c.f.push(n); });
     const row = (c, dp) => Object.keys(c.d).sort().map(k => { const f = c.d[k], o = !coll[f.p]; return '<button class="tr dir' + (o ? '' : ' c') + '" style="--d:' + dp + '" data-d="' + esc(f.p) + '">' + CHEV + '<span>' + esc(k) + '</span></button>' + (o ? row(f, dp + 1) : ''); }).join('') + c.f.sort((a, b) => a.localeCompare(b)).map(n => '<button class="tr' + (n === st.active ? ' on' : '') + '" style="--d:' + dp + '" data-f="' + esc(n) + '"><span>' + esc(n.split('/').pop()) + '</span></button>').join('');
     const t = $('#ide-tree'); t.classList.toggle('hd', names.some(n => n.includes('/')));
     t.innerHTML = names.length ? row(root, 0) : '<div class="ide-empty">Belum ada file.<br>Tekan + untuk membuat file pertama.</div>';
@@ -266,10 +287,10 @@
     const on = t.querySelector('.on'); if (on && on.scrollIntoView) on.scrollIntoView({ block: 'nearest' });
   }
   function show(n) {
-    const next = n && st.files[n] != null ? n : Object.keys(st.files)[0] || '';
-    if (next !== st.active) { ta.scrollTop = 0; ta.scrollLeft = 0; }
+    const next = n && st.files[n] != null ? n : Object.keys(st.files)[0] || '', changed = next !== st.active;
+    if (changed) { ta.scrollTop = 0; ta.scrollLeft = 0; expandFolders(next); }
     st.active = next;
-    ta.value = st.active ? (st.files[st.active] || '') : ''; tree(); paint(); save();
+    ta.value = st.active ? (st.files[st.active] || '') : ''; tree(); paint(); if (changed) save();
     if (layer.classList.contains('open')) { const k = kind(); if (k === 'py' || k === 'note') { lastK = k; pv.classList.add('big'); fr.srcdoc = note(noteMsg()); } else run(); }
   }
   function clog(t, m) { cons.push([t, m]); if (cons.length > 80) cons.shift(); con.innerHTML = cons.map(c => '<div class="' + (c[0] === 'err' ? 'e' : c[0] === 'warn' ? 'w' : '') + '">' + (c[0] === 'err' ? '✕ ' : '› ') + esc(c[1]) + '</div>').join(''); con.scrollTop = 1e9; }
@@ -292,9 +313,8 @@
   }
   const mdDoc = src => '<!DOCTYPE html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><style>body{margin:0;padding:18px 20px;background:#0b0b0b;color:#eeeeee;font:15px/1.7 system-ui,sans-serif}h1,h2,h3{line-height:1.25}a{color:#8fd0ff}code{background:rgba(255,255,255,.1);padding:2px 6px;border-radius:6px;font-size:.9em}pre{background:rgba(255,255,255,.07);padding:12px 14px;border-radius:12px;overflow:auto}pre code{background:none;padding:0}blockquote{margin:0;padding-left:14px;border-left:3px solid #555;color:#aaa}hr{border:0;border-top:1px solid #333}</style><body>' + mdHtml(src);
   const svgDoc = src => '<!DOCTYPE html><meta charset=utf-8><body style="margin:0;display:grid;place-items:center;min-height:100vh;background:#fff">' + src;
-  function pyDoc(code) {
-    const c = JSON.stringify(code).replace(/</g, '\\u003c');
-    return '<!DOCTYPE html><meta charset=utf-8><body style="margin:0;min-height:100vh;display:grid;place-content:center;background:#0b0b0b;color:#a3a3a3;font:14px system-ui">Python · lihat konsol<script src="https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js"><\/script><script>(async()=>{const s=(t,m)=>parent.postMessage({__ide:1,t,m:String(m)},"*");try{if(typeof loadPyodide!=="function")throw new Error("Gagal memuat Python (periksa koneksi internet)");s("log","Memuat Python (pertama kali butuh beberapa detik)…");const py=await loadPyodide();py.setStdout({batched:m=>s("log",m)});py.setStderr({batched:m=>s("err",m)});await py.runPythonAsync(' + c + ');s("log","✓ selesai")}catch(e){s("err",String(e.message||e))}})()<\/script>';
+  function pyDoc() {
+    return '<!DOCTYPE html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><body style="margin:0;min-height:100vh;display:grid;place-content:center;background:#0b0b0b;color:#a3a3a3;font:14px system-ui">Python · menyiapkan runtime…<script src="https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js"><\/script><script>(()=>{const send=(t,m)=>parent.postMessage({__ide:1,t,m:String(m)},"*");let ready,queue=Promise.resolve();async function run(code){try{send("log","Menyiapkan Python…");ready=ready||loadPyodide();const py=await ready;py.setStdout({batched:m=>send("log",m)});py.setStderr({batched:m=>send("err",m)});await py.runPythonAsync(code);send("log","✓ selesai")}catch(e){send("err",String(e.message||e))}}addEventListener("message",e=>{if(e.source!==parent||!e.data||e.data.__idePython!==1||typeof e.data.code!=="string")return;queue=queue.then(()=>run(e.data.code))})})()<\/script>';
   }
   const WEBL = { html: 1, css: 1, js: 1 };
   // Only browser-runnable frontend files activate the web preview. Other files
@@ -307,11 +327,20 @@
   function run(force = false) {
     cons = []; con.innerHTML = ''; const k = kind(), F = st.files[st.active] || '', size = previewCost(); lastK = k;
     pv.classList.toggle('big', k === 'py' || k === 'note' || size > HIGHLIGHT_LIMIT);
-    if (size > 2 * 1024 * 1024) { fr.srcdoc = note('File/proyek terlalu besar untuk pratinjau browser. Kode tetap bisa diedit dan diunduh.'); return; }
+    if (size > 2 * 1024 * 1024) { pyPendingCode = ''; fr.dataset.pyRunner = '0'; fr.srcdoc = note('File/proyek terlalu besar untuk pratinjau browser. Kode tetap bisa diedit dan diunduh.'); return; }
+    if (k === 'py') {
+      if (!force) { pyPendingCode = ''; fr.dataset.pyRunner = '0'; fr.onload = null; fr.srcdoc = note(noteMsg()); return; }
+      pyPendingCode = F;
+      const execute = () => { if (layer.classList.contains('open') && fr.contentWindow) fr.contentWindow.postMessage({ __idePython: 1, code: pyPendingCode }, '*'); };
+      if (fr.dataset.pyRunner === '1') execute();
+      else { fr.dataset.pyRunner = '1'; fr.onload = () => { fr.onload = null; execute(); }; fr.srcdoc = pyDoc(); }
+      return;
+    }
+    pyPendingCode = ''; fr.dataset.pyRunner = '0';
     if (size > HIGHLIGHT_LIMIT && !force) { fr.srcdoc = note('File besar. Tekan ▶ untuk memuat pratinjau secara manual.'); return; }
-    fr.srcdoc = k === 'md' ? mdDoc(F) : k === 'svg' ? svgDoc(F) : k === 'py' ? pyDoc(F) : k === 'note' ? note(noteMsg()) : build();
+    fr.srcdoc = k === 'md' ? mdDoc(F) : k === 'svg' ? svgDoc(F) : k === 'note' ? note(noteMsg()) : build();
   }
-  const runD = deb(() => { const k = kind(); if (live && k !== 'py' && k !== 'note' && previewCost() <= HIGHLIGHT_LIMIT) run(); }, 350), saveD = deb(save, 400);
+  const runD = deb(() => { const k = kind(); if (layer.classList.contains('open') && live && k !== 'py' && k !== 'note' && previewCost() <= HIGHLIGHT_LIMIT) run(); }, 350), saveD = deb(save, 400);
   let largePreviewNotice = false;
   window.addEventListener('message', e => { if (e.source === fr.contentWindow && e.data && e.data.__ide) clog(e.data.t, e.data.m); });
   const upd = () => {
@@ -383,11 +412,12 @@
     if (k[3] === 'tab') ins(IU()); else if (k[3] === 'out') indentLines(-1); else if (k[3] === 'cmt') toggleComment();
     else if (k[3] === 'undo' || k[3] === 'redo') { document.execCommand(k[3]); upd(); } else ins(k[1], k[2]);
   };
-  $('#ide-vt').onclick = e => { const b = e.target.closest('[data-v]'); if (!b) return; main.dataset.v = b.dataset.v; $('#ide-vt').querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c === b)); if (b.dataset.v === 'pre') run(true); };
+  const setView = v => { main.dataset.v = v; $('#ide-vt').querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c.dataset.v === v)); };
+  $('#ide-vt').onclick = e => { const b = e.target.closest('[data-v]'); if (!b) return; setView(b.dataset.v); if (b.dataset.v === 'pre') run(true); };
   $('#ide-add').onclick = async () => {
     const dir = st.active.includes('/') ? st.active.slice(0, st.active.lastIndexOf('/') + 1) : '';
-    const n = await sdlg.prompt('Bebas bahasa apa pun. Pakai / untuk folder, mis. api/users.js', { title: 'File baru', value: dir, placeholder: 'mis. main.py atau api/users.js', ok: 'Buat', maxlength: 60,
-      validate: v => { v = v.trim(); return !NAMERX.test(v) ? 'Nama tidak valid (contoh: main.py)' : st.files[v] != null ? 'File sudah ada' : ''; } });
+    const n = await sdlg.prompt('Bebas bahasa apa pun. Pakai / untuk folder, mis. api/users.js', { title: 'File baru', value: dir, placeholder: 'mis. main.py atau api/users.js', ok: 'Buat', maxlength: 120,
+      validate: v => { v = v.trim(); return !validName(v) ? 'Nama tidak valid atau folder terlalu dalam (contoh: src/main.py)' : st.files[v] != null ? 'File sudah ada' : pathConflict(v) ? 'Nama file bertabrakan dengan folder lain' : ''; } });
     if (n == null) return; st.files[n.trim()] = ''; show(n.trim()); ta.focus(); if (isMob()) bd.classList.remove('ex');
   };
   async function delFile() {
@@ -405,7 +435,7 @@
   $('#ide-del').onclick = delFile;
   $('#ide-pt').onclick = async () => {
     if (!st.active) return toast('Buat file dulu dengan tombol +');
-    const o = st.active, n = await sdlg.prompt('Gunakan / untuk memasukkan ke folder, mis. api/users.js', { title: 'Ubah nama', value: o, ok: 'Simpan', maxlength: 60, validate: v => { v = v.trim(); return !NAMERX.test(v) ? 'Nama tidak valid (contoh: api/users.js)' : v !== o && st.files[v] != null ? 'File sudah ada' : ''; } });
+    const o = st.active, n = await sdlg.prompt('Gunakan / untuk memasukkan ke folder, mis. api/users.js', { title: 'Ubah nama', value: o, ok: 'Simpan', maxlength: 120, validate: v => { v = v.trim(); return !validName(v) ? 'Nama tidak valid atau folder terlalu dalam (contoh: api/users.js)' : v !== o && st.files[v] != null ? 'File sudah ada' : pathConflict(v, o) ? 'Nama file bertabrakan dengan folder lain' : ''; } });
     if (n == null || n.trim() === o) return; const nn = n.trim(), nf = {}; Object.keys(st.files).forEach(k => { nf[k === o ? nn : k] = st.files[k]; }); st.files = nf; show(nn); run();
   };
   $('#ide-export').onclick = () => {
@@ -423,7 +453,9 @@
     try {
       const imported = window.SlateProject.decode(await file.text());
       if (Object.keys(st.files).length && !await sdlg.confirm('Proyek yang sedang terbuka akan diganti dengan salinan ini.', { title: 'Pulihkan proyek?', ok: 'Pulihkan', danger: true })) return;
-      st = imported; show(st.active); run(); save(); toast('Proyek berhasil dipulihkan');
+      const previous = st;
+      try { st = imported; show(st.active); run(); save(); toast('Proyek berhasil dipulihkan'); }
+      catch (e) { st = previous; try { show(st.active); } catch {} throw e; }
     } catch (e) { toast(e.message || 'File proyek tidak dapat dibuka'); }
   };
   $('#ide-dl').onclick = () => { if (!st.active) return toast('Buat file dulu sebelum mengunduh'); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([ta.value], { type: 'text/plain' })); a.download = st.active.split('/').pop(); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); };
@@ -436,34 +468,44 @@
     q.value = 'Bisa bantu cek kode di ' + st.active + (selected ? ' yang saya pilih' : clipped ? ' di sekitar kursor (cuplikan)' : '') + '?\n```' + ext(st.active) + '\n' + code + '\n```\n';
     q.dispatchEvent(new Event('input', { bubbles: true })); q.focus();
   };
-  $('#ide-run').onclick = () => { run(true); if (matchMedia('(max-width:800px)').matches) $('#ide-vt [data-v=pre]').click(); };
+  $('#ide-run').onclick = () => { if (isMob()) setView('pre'); run(true); };
   $('#ide-rst').title = 'Kosongkan workspace';
   $('#ide-rst').setAttribute('aria-label', 'Kosongkan workspace');
-  $('#ide-rst').onclick = async () => { if (!await sdlg.confirm('Semua file di Code Editor akan dihapus.', { title: 'Kosongkan workspace?', ok: 'Kosongkan', danger: true })) return; st = { files: {}, active: '' }; show(''); run(); };
-  function open() { bd.classList.toggle('ex', !isMob()); layer.classList.add('open'); layer.setAttribute('aria-hidden', 'false'); show(st.active); run(); }
-  function close() { layer.classList.remove('open'); layer.setAttribute('aria-hidden', 'true'); fr.srcdoc = ''; save(); }
+  $('#ide-rst').onclick = async () => { if (!await sdlg.confirm('Semua file di Code Editor akan dihapus.', { title: 'Kosongkan workspace?', ok: 'Kosongkan', danger: true })) return; st = { files: {}, active: '' }; show(''); run(); save(); };
+  function open() {
+    const display = () => { bd.classList.toggle('ex', !isMob()); layer.classList.add('open'); layer.setAttribute('aria-hidden', 'false'); show(st.active); };
+    return readyDone ? display() : readyPromise.then(display);
+  }
+  function close() { runD.cancel(); pyPendingCode = ''; fr.onload = null; fr.dataset.pyRunner = '0'; layer.classList.remove('open'); layer.setAttribute('aria-hidden', 'true'); fr.srcdoc = ''; save(); }
   $('#ide-x').onclick = close; layer.addEventListener('click', e => { if (e.target === layer) close(); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && layer.classList.contains('open')) close(); });
   // Tombol di sidebar
   const sk = document.getElementById('nc2');
   if (sk) { const b = document.createElement('button'); b.className = sk.className; b.id = 'ide-nav'; b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m8 7-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></svg>Code'; b.onclick = open; sk.after(b); }
   // Tombol "Editor" pada blok kode di chat
-  document.addEventListener('click', e => {
+  document.addEventListener('click', async e => {
     const b = e.target.closest('[data-ed]'); if (!b) return;
+    await readyPromise;
     const code = b.parentElement.querySelector('code').textContent, c = code.trim(), dl = (b.dataset.lang || '').trim().toLowerCase().split(/\s/)[0], cl = ALIAS[dl] || dl;
     let f = dl && FN[cl];
     if (!f) {
       const lang = /^<(!doctype|html|head|body|div|section|main|h\d|p|a|ul|button|form|svg|script|style)\b/i.test(c) ? 'html' : (/[{;]/.test(c) && /^[\s\S]*?[\w.#@*\[\]>:-]+\s*\{[^}]*:[^}]*\}/.test(c) && !/\b(function|const|let|var|=>)\b/.test(c)) ? 'css' : 'js';
       f = FN[lang];
     }
-    st.files[f] = code; st.active = f; open();
+    st.files[f] = code; st.active = f; await open();
   });
   function updateLiveFile(path, content, complete) {
-    if (typeof path !== 'string' || path.length > 60 || !NAMERX.test(path) || typeof content !== 'string') return false;
-    const isNew = st.files[path] == null, changedFile = path !== st.active;
+    if (typeof path !== 'string' || !validName(path) || pathConflict(path) || typeof content !== 'string') return false;
+    if (!readyDone) { readyPromise.then(() => updateLiveFile(path, content, complete)); return true; }
+    const wasOpen = layer.classList.contains('open'), isNew = st.files[path] == null, changedFile = path !== st.active;
     st.files[path] = content; st.active = path;
-    if (!layer.classList.contains('open')) open();
-    if (isNew || changedFile) tree();
+    if (!wasOpen) open();
+    else if (isNew || changedFile) tree();
+    if (!wasOpen) {
+      ta.focus(); ta.setSelectionRange(content.length, content.length); ta.scrollTop = ta.scrollHeight;
+      if (complete) save(); else saveD();
+      return true;
+    }
     ta.value = content; paint();
     if (document.activeElement !== ta) ta.focus();
     ta.setSelectionRange(content.length, content.length); ta.scrollTop = ta.scrollHeight;
@@ -474,31 +516,36 @@
     open,
     getFiles: () => ({ ...st.files }),
     getActiveFile: () => st.active,
+    getCursorOffset: () => ta.selectionStart,
     updateLiveFile
   };
-  // IndexedDB keeps large multi-file projects off the synchronous localStorage path.
-  // The legacy record remains readable; it is used only when IndexedDB is unavailable.
-  (async () => {
-    const beganAt = revision;
+  // Restore once before exposing the IDE to edits; views no longer race the durable copy.
+  readyPromise = (async () => {
     try {
       const db = await openStore();
       const record = await new Promise((resolve, reject) => {
         const req = db.transaction('projects', 'readonly').objectStore('projects').get(KEY);
         req.onsuccess = () => resolve(req.result || null); req.onerror = () => reject(req.error);
       });
-      if (revision !== beganAt) return;
       if (record && record.state && window.SlateProject) {
-        const stored = window.SlateProject.validate(record.state.files), storedAt = Number(record.savedAt || record.state.savedAt) || 0, localAt = Number(st.savedAt) || 0;
+        const stored = window.SlateProject.validate(record.state.files);
+        const storedAt = Number(record.savedAt || record.state.savedAt) || 0, localAt = Number(st.savedAt) || 0;
         if (!localAt || storedAt > localAt) {
           const active = typeof record.state.active === 'string' && stored[record.state.active] != null ? record.state.active : Object.keys(stored)[0] || '';
-          st = { files: stored, active, savedAt: storedAt }; show(active);
+          st = { files: stored, active, savedAt: storedAt };
+        } else {
+          st.savedAt = localAt || Date.now();
+          await writeStore(snapshotState());
         }
+      } else {
+        st.savedAt = Number(st.savedAt) || Date.now();
+        await writeStore(snapshotState());
       }
-      st.savedAt = Number(st.savedAt) || Date.now();
-      await writeStore({ files: { ...st.files }, active: st.active, savedAt: st.savedAt });
     } catch {
-      // Storage API/quota failure: keep the best-effort legacy fallback available.
-      try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {}
+      // Keep IndexedDB failures visible if both durable storage and fallback fail.
+      try { localStorage.setItem(KEY, JSON.stringify(st)); } catch { warnStorage(); }
     }
   })();
+  window.IDE.ready = readyPromise;
+  readyPromise.then(() => { readyDone = true; });
 })();
