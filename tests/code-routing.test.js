@@ -23,7 +23,12 @@ assert.doesNotMatch(html, /ide\.js|lib\/project\.js|Code Editor|data-ed/, 'the e
 assert.match(html, /id="preview-panel"[\s\S]*id="result-frame"/, 'the result preview sits beside the chat');
 assert.match(html, /lib\/preview-core\.js"><\/script><script src="preview\.js"><\/script><script src="app\.js">/, 'preview initializes before chat history rendering');
 assert.match(html, /sandbox="allow-scripts allow-forms allow-modals"/);
-assert.match(api, /TUGAS CODING PROFESIONAL/);
+assert.match(api, /MODE AI CODER PROFESIONAL/);
+assert.match(api, /horizontal scroll pada layar sekitar 360–390 px/);
+assert.match(api, /Jangan menyuruh pengguna menyalin kode manual/);
+assert.match(api, /reasoning_effort: coding \? 'high' : skill\.effort/);
+assert.match(api, /GROQ_CODING_MODEL \|\| 'openai\/gpt-oss-120b'/, 'coding tasks select the stronger model by default');
+assert.match(api, /selectedModel !== textModel && \[400, 404, 422, 429\]\.includes\(r\.status\)/, 'unsupported coding model falls back gracefully');
 assert.match(api, /const maxOutput = coding \? Math\.max\(baseMax, codingMax\) : baseMax/);
 assert.match(api, /coding \? '\\n\\n' \+ CODE_OUT/);
 console.log('Live preview and code routing tests passed');
