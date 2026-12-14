@@ -1,11 +1,12 @@
 'use strict';
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const base = require('../lib/base').BASE;
+const { SYSTEM_CORE } = require('../lib/coder-system');
 const api = fs.readFileSync(require.resolve('../api/chat.js'), 'utf8');
-assert.match(base, /Identitasmu hanya Slate/);
-assert.match(base, /jawab singkat dan natural: "Aku Slate\."/);
-assert.match(base, /Jangan memperkenalkan diri sebagai asisten lain/);
-assert.doesNotMatch(base, /ChatGPT|OpenAI|GPT-/);
+assert.match(SYSTEM_CORE, /Kamu Slate, AI coder/);
+assert.match(SYSTEM_CORE, /Jawab dalam bahasa pengguna/);
+assert.match(SYSTEM_CORE, /Jangan mengaku sebagai manusia atau mengarang model/);
+assert.match(SYSTEM_CORE, /mulai dengan tes\/regresi/);
+assert.doesNotMatch(SYSTEM_CORE, /ChatGPT|OpenAI|GPT-/);
 assert.doesNotMatch(api, /Layanan AI menolak|Gagal menghubungi layanan AI|akun Groq kamu/);
 console.log('Slate identity and copy tests passed');
