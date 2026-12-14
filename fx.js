@@ -12,10 +12,40 @@
   if (!g || reducedMotion || compactScreen || saveData || lowMemory || lowCore) {
     document.documentElement.classList.add('fx-lite');
     if (!g) document.documentElement.classList.add('nogsap');
+    /* CSS-only motion: short, one-shot transforms and opacity; no pointer tracking,
+       no continuously-running background timelines, and no perpetual logo float. */
     const style = document.createElement('style');
-    style.textContent = '.fx-lite .bg::before,.fx-lite .bg::after{animation:none!important;filter:none!important}.fx-lite .bg::before,.fx-lite .bg::after{will-change:auto!important}';
+    style.textContent = `
+      @keyframes fxRise { from { opacity:0; transform:translate3d(0,12px,0) scale(.985) } to { opacity:1; transform:translate3d(0,0,0) scale(1) } }
+      @keyframes fxPop { 0% { opacity:0; transform:scale(.96) translate3d(0,6px,0) } 70% { opacity:1; transform:scale(1.008) } 100% { transform:scale(1) } }
+      @keyframes fxGlow { 0%,100% { box-shadow:var(--rim) } 50% { box-shadow:var(--rim),0 0 22px rgba(255,255,255,.12) } }
+      .fx-lite .bg::before,.fx-lite .bg::after { animation:none!important; filter:none!important; will-change:auto!important }
+      .fx-lite .fx-rise { animation:fxRise .38s cubic-bezier(.2,.75,.25,1) both }
+      .fx-lite .fx-pop { animation:fxPop .42s cubic-bezier(.2,.75,.25,1) both }
+      .fx-lite .fx-glow { animation:fxGlow .65s ease-out both }
+      .fx-lite .fx-dot { animation:fxRise .55s ease-in-out infinite alternate; }
+      .fx-lite .fx-dot:nth-child(2) { animation-delay:.12s }
+      .fx-lite .fx-dot:nth-child(3) { animation-delay:.24s }
+      @media(prefers-reduced-motion:reduce) { .fx-lite .fx-rise,.fx-lite .fx-pop,.fx-lite .fx-glow,.fx-lite .fx-dot { animation:none!important } }
+    `;
     document.head.appendChild(style);
-    window.FX = NOOP;
+    const add = (el, cls, delay) => {
+      if (!el) return;
+      el.classList.remove(cls); void el.offsetWidth;
+      if (delay) el.style.animationDelay = delay + 'ms';
+      el.classList.add(cls);
+      el.addEventListener('animationend', () => { el.classList.remove(cls); el.style.animationDelay=''; }, { once:true });
+    };
+    const many = (els, cls, step=45) => els.forEach((el,i) => add(el,cls,i*step));
+    window.FX = {
+      boot() { document.body.classList.add('fx-lite-ready'); add(document.querySelector('header'),'fx-rise'); add(document.querySelector('.bar'),'fx-pop'); },
+      empty() { const logo=document.querySelector('.empty .logo'), hi=document.querySelector('.empty .hi'); add(logo,'fx-pop'); add(hi,'fx-rise',70); many([...document.querySelectorAll('#exs .chip')],'fx-rise',45); },
+      bubble(el) { add(el,'fx-rise'); },
+      dots(el) { el.querySelectorAll('.dots span').forEach(x=>x.classList.add('fx-dot')); },
+      list(el) { many([...el.querySelectorAll('.hit')].slice(0,8),'fx-rise',28); },
+      send() { add(document.querySelector('.cbox'),'fx-glow'); },
+      pulse(el) { add(el,'fx-glow'); }
+    };
     return;
   }
 
