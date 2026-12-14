@@ -508,6 +508,58 @@ html,body{background:#f5f5fb!important}
 }
 </style>
 
+
+<style id="slate-reference-mobile-glass-final">
+/* Reference look: airy ice-blue/lavender canvas and a single luminous glass workspace. */
+html,body{background:#eaf2fc!important}
+.bg{
+ z-index:0!important;isolation:isolate!important;
+ background:
+  radial-gradient(ellipse 70% 48% at 52% 42%,rgba(255,255,255,.96),transparent 72%),
+  radial-gradient(ellipse 90% 54% at 8% 12%,rgba(177,207,244,.68),transparent 74%),
+  radial-gradient(ellipse 70% 55% at 96% 88%,rgba(205,218,249,.76),transparent 72%),
+  linear-gradient(145deg,#b9d2f0 0%,#edf5ff 48%,#dce9fb 100%)!important;
+}
+.bg::before{width:90vw;height:70vw;left:8%;top:24%;filter:blur(46px);opacity:.72}
+.bg::after{width:88vw;height:70vw;right:-20%;bottom:-8%;filter:blur(52px);opacity:.58}
+#app{position:relative!important;z-index:1!important}
+.workarea{
+ background:linear-gradient(145deg,rgba(255,255,255,.72),rgba(255,255,255,.36) 48%,rgba(222,235,255,.42))!important;
+ border:1px solid rgba(255,255,255,.92)!important;
+ border-radius:30px!important;
+ box-shadow:0 24px 64px rgba(79,112,164,.16),inset 0 1.5px 0 rgba(255,255,255,.98),inset 0 -1px 0 rgba(151,177,218,.22)!important;
+ -webkit-backdrop-filter:blur(32px) saturate(1.8)!important;
+ backdrop-filter:blur(32px) saturate(1.8)!important;
+}
+#nav,.cbox,.m,.preview-panel,.settings-panel,.skills-panel{
+ -webkit-backdrop-filter:blur(30px) saturate(1.85)!important;
+ backdrop-filter:blur(30px) saturate(1.85)!important;
+}
+@media(max-width:760px){
+ #app{padding:0 10px 10px!important;grid-template-columns:minmax(0,1fr)!important}
+ #app>main{min-height:0!important}
+ header{min-height:56px!important}
+ .workarea{border-radius:28px!important}
+ /* Prevent the welcome stack from being vertically pushed into the lower half. */
+ #view.fresh .chatpane{justify-content:center!important;padding:0 0 2vh!important}
+ #view.fresh #msgs{
+   flex:0 1 auto!important;min-height:0!important;
+   justify-content:center!important;
+   padding:clamp(12px,3vh,28px) 18px 12px!important;
+ }
+ #view.fresh .empty{margin:0 auto!important}
+ #view.fresh .empty .eh .logo{width:clamp(92px,24vw,132px)!important;height:clamp(92px,24vw,132px)!important;min-width:0!important}
+ #view.fresh .hi{font-size:clamp(25px,7vw,34px)!important}
+ #view.fresh #exs{margin:8px auto 0!important;padding:0 14px!important;gap:8px!important}
+ #view.fresh #exs .chip{min-height:48px!important;padding:10px 14px!important}
+ .bar{padding:0 10px max(10px,env(safe-area-inset-bottom))!important}
+ .cbox{border-radius:26px!important}
+}
+@media(min-width:761px){
+ #app{position:relative!important;z-index:1!important}
+}
+</style>
+
 </head><body>
 <div class="bg"></div><div id="drop">Lepaskan file di sini untuk dilampirkan</div>
 <div id="app">
