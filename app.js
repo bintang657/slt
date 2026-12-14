@@ -205,8 +205,8 @@
     const codeTask = isCodingTask(text + ' ' + files.map(f => f.name || '').join(' '));
     const um = { r: 'user', c: text, responseStyle: userSettings.responseStyle, assistantMode: userSettings.assistantMode };
     if (files.length) um.f = files; if (codeTask) um.code = true;
-    if (userSettings.allowWebSearch && $('#web-search').checked) um.webSearch = true;
-    cur.m.push(um); save(); bubble('user', ATT.fl(files) + esc(text)); q.value = ''; q.style.height = ''; $('#web-search').checked = false; FX.send(); list();
+    if (userSettings.allowWebSearch) um.webSearch = true;
+    cur.m.push(um); save(); bubble('user', ATT.fl(files) + esc(text)); q.value = ''; q.style.height = ''; FX.send(); list();
     ask();
   }
 
@@ -252,17 +252,50 @@
     const text = cur.t + '\n\n' + cur.m.map(x => (x.r === 'user' ? 'Saya: ' : 'Slate: ') + (x.f && x.f.length ? '[' + x.f.map(f => f.name).join(', ') + '] ' : '') + x.c).join('\n\n');
     if (navigator.share) navigator.share({ title: cur.t, text }).catch(() => {}); else copy(text).then(() => toast('Percakapan tersalin'));
   }
-  const settingsLayer = $('#settings-layer'), searchAllowed = $('#setting-web-allowed'), styleSelect = $('#setting-style'), modeSelect = $('#setting-mode'), webToggle = $('#web-search');
-  const syncSettings = () => { searchAllowed.checked = userSettings.allowWebSearch; styleSelect.value = userSettings.responseStyle; modeSelect.value = userSettings.assistantMode; webToggle.disabled = !userSettings.allowWebSearch; if (webToggle.disabled) webToggle.checked = false; };
+  const settingsLayer = $('#settings-layer'), searchAllowed = $('#setting-web-allowed'), styleSelect = $('#setting-style'), modeSelect = $('#setting-mode');
+  const syncSettings = () => { searchAllowed.checked = userSettings.allowWebSearch; styleSelect.value = userSettings.responseStyle; modeSelect.value = userSettings.assistantMode; };
   const closeSettings = () => { settingsLayer.classList.remove('open'); settingsLayer.hidden = true; };
   $('#settings-nav').onclick = () => { nav(false); syncSettings(); settingsLayer.hidden = false; settingsLayer.classList.add('open'); $('#settings-close').focus(); };
   $('#settings-close').onclick = closeSettings;
   settingsLayer.onclick = e => { if (e.target === settingsLayer) closeSettings(); };
-  searchAllowed.onchange = () => { userSettings.allowWebSearch = searchAllowed.checked; if (!userSettings.allowWebSearch) webToggle.checked = false; saveSettings(); syncSettings(); };
+  searchAllowed.onchange = () => { userSettings.allowWebSearch = searchAllowed.checked; saveSettings(); syncSettings(); };
   styleSelect.onchange = () => { userSettings.responseStyle = ['concise', 'balanced', 'detailed'].includes(styleSelect.value) ? styleSelect.value : 'balanced'; saveSettings(); };
   modeSelect.onchange = () => { userSettings.assistantMode = ['auto', 'writing', 'learning', 'analysis', 'brainstorm', 'research', 'planning'].includes(modeSelect.value) ? modeSelect.value : 'auto'; saveSettings(); };
   addEventListener('keydown', e => { if (e.key === 'Escape' && !settingsLayer.hidden) closeSettings(); });
   syncSettings();
+  // Input suara memakai Web Speech API bawaan browser; teks tetap bisa diedit sebelum dikirim.
+  const voiceBtn = $('#voice-input');
+  const SpeechAPI = window.SpeechRecognition || window.webkitSpeechRecognition;
+  let speech = null, voiceFinal = '', voiceBase = '';
+  if (!SpeechAPI) {
+    voiceBtn.disabled = true;
+    voiceBtn.title = 'Input suara belum didukung browser ini';
+    voiceBtn.setAttribute('aria-label', 'Input suara tidak didukung browser ini');
+  } else {
+    speech = new SpeechAPI();
+    speech.lang = 'id-ID'; speech.continuous = true; speech.interimResults = true;
+    speech.onstart = () => { voiceBtn.classList.add('listening'); voiceBtn.setAttribute('aria-label', 'Hentikan input suara'); voiceBtn.title = 'Mendengarkan… tekan untuk berhenti'; };
+    speech.onresult = e => {
+      let interim = '';
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        const phrase = e.results[i][0].transcript;
+        if (e.results[i].isFinal) voiceFinal += phrase + ' ';
+        else interim += phrase;
+      }
+      q.value = (voiceBase + voiceFinal + interim).trimStart();
+      q.dispatchEvent(new Event('input', { bubbles: true }));
+    };
+    speech.onerror = e => { if (e.error !== 'aborted' && e.error !== 'no-speech') toast('Input suara gagal: ' + e.error); };
+    speech.onend = () => {
+      voiceBtn.classList.remove('listening'); voiceBtn.setAttribute('aria-label', 'Mulai input suara'); voiceBtn.title = 'Input suara';
+      speech = speech || null;
+    };
+    voiceBtn.onclick = () => {
+      if (voiceBtn.classList.contains('listening')) { try { speech.stop(); } catch (_) {} return; }
+      voiceBase = q.value ? q.value.trimEnd() + ' ' : ''; voiceFinal = '';
+      try { speech.start(); } catch (_) { toast('Input suara sedang aktif atau belum siap.'); }
+    };
+  }
   q.oninput = () => { q.style.height = 'auto'; q.style.height = Math.min(q.scrollHeight, 220) + 'px'; if (busy) { $('#go').setAttribute('aria-label', q.value.trim() ? 'Pesan belum dikirim' : 'Hentikan proses AI'); $('#go').title = q.value.trim() ? 'Pesan tetap di kolom; kirim ulang setelah AI selesai' : 'Hentikan proses AI'; } };
   q.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && innerWidth > 760) { e.preventDefault(); send(q.value); } };
   $('#go').onclick = () => { if (!busy) return send(q.value); if (q.value.trim()) return send(q.value); if (ac) { ac.abort(); toast('Menghentikan proses…'); } };
