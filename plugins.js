@@ -196,41 +196,6 @@
   addEventListener('keydown', e => { if (e.key === 'Escape' && layer.classList.contains('open') && !document.querySelector('.dg')) close(); });
   const nav = $('#plugin-nav'); if (nav) nav.onclick = open;
 
-  // Skill pilihan dimuat sebagai teks dan tetap nonaktif sampai pengguna menyalakannya.
-  const CURATED_SKILLS = [
-    { ref: 'DietrichGebert/ponytail/skills', label: 'Ponytail' },
-    { ref: 'blader/humanizer/skills/humanizer', label: 'Humanizer' },
-    { ref: 'rand/cc-polymath/skills/anti-slop', label: 'Anti-Slop' },
-    { ref: 'Leonxlnx/taste-skill/skills/taste-skill', label: 'Taste Skill' },
-    { ref: 'cursor/plugins/cursor-team-kit/skills/deslop', label: 'Unslop' },
-    { ref: 'mattpocock/skills/skills/productivity/grill-me', label: 'Grill Me' },
-    { ref: 'JuliusBrussee/caveman/skills/caveman', label: 'Caveman' },
-    { ref: 'obra/superpowers/skills', label: 'Superpowers' },
-    { ref: 'cloudflare/security-audit-skill/skills/security-audit', label: 'Cloudflare Security Audit' }
-  ];
-  async function seedCuratedSkills() {
-    const pending = CURATED_SKILLS.filter(x => !installed.some(p => p.source && (x.ref.startsWith(p.source.repo + '/') || x.ref === p.source.repo)));
-    if (!pending.length || installed.length >= MAX) return;
-    const before = installed.slice();
-    for (let i = 0; i < pending.length; i += 3) {
-      const batch = await Promise.all(pending.slice(i, i + 3).map(async x => {
-        try {
-          const r = await fetch('/api/plugins?action=resolve&ref=' + encodeURIComponent(x.ref));
-          const d = await r.json();
-          return r.ok && d.kind === 'plugin' && Array.isArray(d.items) ? d : null;
-        } catch (_) { return null; }
-      }));
-      for (const d of batch) {
-        if (!d || installed.some(p => p.id === d.id) || installed.length >= MAX) continue;
-        const rec = Object.assign({}, d, { enabled: false, installedAt: Date.now(), curated: true });
-        delete rec.kind;
-        installed.push(rec);
-      }
-    }
-    if (installed.length !== before.length && !save()) installed = before;
-    counts();
-  }
+    const nav = $('#plugin-nav'); if (nav) nav.onclick = open;
   drawChips(); counts();
-  seedCuratedSkills();
-
 })();
