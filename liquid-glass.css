@@ -149,3 +149,9 @@ button:active,.chip:active,.ic:active{transform:scale(.975)}
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
 }
+
+@keyframes slate-dot-breathe{from{opacity:.42;transform:translateY(1px)}to{opacity:1;transform:translateY(-2px)}}
+.fx-dot{animation:slate-dot-breathe .72s ease-in-out infinite alternate}
+.fx-dot:nth-child(2){animation-delay:.12s}
+.fx-dot:nth-child(3){animation-delay:.24s}
+@media(prefers-reduced-motion:reduce){.fx-dot{animation:none!important;opacity:.7}}
