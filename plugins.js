@@ -195,7 +195,5 @@
   qIn.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); qIn.blur(); $('#plg-go').click(); } });
   addEventListener('keydown', e => { if (e.key === 'Escape' && layer.classList.contains('open') && !document.querySelector('.dg')) close(); });
   const nav = $('#plugin-nav'); if (nav) nav.onclick = open;
-
-    const nav = $('#plugin-nav'); if (nav) nav.onclick = open;
   drawChips(); counts();
 })();
