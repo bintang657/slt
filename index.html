@@ -560,6 +560,42 @@ html,body{background:#eaf2fc!important}
 }
 </style>
 
+
+<style id="slate-mobile-layout-and-glass-hotfix">
+/* Mobile: let the workspace occupy the viewport instead of bottom-aligning a short card. */
+@media(max-width:760px){
+ html,body{height:100%;min-height:100%;overflow:hidden!important}
+ #app{height:100dvh!important;min-height:100dvh!important;display:grid!important;grid-template-rows:minmax(0,1fr)!important;padding:0!important;gap:0!important}
+ #app>main{height:100%;min-height:0!important;display:flex!important;flex-direction:column!important;padding:0 9px max(8px,env(safe-area-inset-bottom))!important;overflow:hidden!important}
+ header{flex:0 0 54px!important;min-height:54px!important;padding:6px 8px!important}
+ #view,#view.fresh{display:flex!important;flex:1 1 0!important;min-height:0!important;height:auto!important;justify-content:stretch!important;align-items:stretch!important;padding:0!important;margin:0!important}
+ .workarea{display:flex!important;flex:1 1 0!important;height:auto!important;min-height:0!important;width:100%!important;margin:0!important;border-radius:25px!important}
+ .workarea-body{display:flex!important;flex:1 1 0!important;height:100%!important;min-height:0!important}
+ .chatpane{display:flex!important;flex:1 1 0!important;min-height:0!important;height:100%!important;justify-content:space-between!important;padding:0!important;overflow:hidden!important}
+ #view.fresh .chatpane{justify-content:space-between!important;padding:0!important}
+ #view.fresh #msgs{display:flex!important;flex:1 1 0!important;min-height:0!important;justify-content:center!important;align-items:center!important;overflow:auto!important;padding:10px 16px 14px!important}
+ #view.fresh .empty{width:100%!important;margin:auto!important}
+ #view.fresh .empty .eh .logo{width:clamp(88px,22vw,116px)!important;height:clamp(88px,22vw,116px)!important;min-width:0!important}
+ #view.fresh .hi{font-size:clamp(25px,6.8vw,33px)!important}
+ #view.fresh #exs{order:1!important;flex:0 0 auto!important;width:100%!important;margin:0!important;padding:0 14px 10px!important;gap:8px!important}
+ #view.fresh .bar{order:2!important;flex:0 0 auto!important;width:100%!important;padding:0 9px 10px!important}
+ #view.fresh #exs .chip{min-height:46px!important}
+ .cbox{border-radius:25px!important}
+ /* Sidebar should slide over the page without blurring the whole screen. */
+ #scrim{background:rgba(37,53,76,.13)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+ #nav{-webkit-backdrop-filter:blur(28px) saturate(1.55)!important;backdrop-filter:blur(28px) saturate(1.55)!important}
+}
+/* Calm ice-white canvas: avoid the obvious multi-stop gradient wash. */
+html,body{background:#edf3fb!important}
+.bg{
+ background:
+  radial-gradient(ellipse at 50% 46%,rgba(255,255,255,.94),transparent 68%),
+  #edf3fb!important;
+}
+.bg::before,.bg::after{opacity:.22!important;filter:blur(64px)!important}
+#scrim{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+</style>
+
 </head><body>
 <div class="bg"></div><div id="drop">Lepaskan file di sini untuk dilampirkan</div>
 <div id="app">
