@@ -124,17 +124,17 @@ module.exports = async (req, res) => {
         const parts = typeof m.content === 'string' ? [{ text: m.content }] : (Array.isArray(m.content) ? m.content.map(p => {
           if (p && p.type === 'text') return { text: String(p.text || '') };
           const url = p && p.image_url && p.image_url.url;
-          const match = typeof url === 'string' && url.match(/^data:(image\\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/);
-          return match ? { inline_data: { mime_type: match[1], data: match[2] } } : null;
+          const match = typeof url === 'string' && url.match(/^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/);
+          return match ? { inlineData: { mimeType: match[1], data: match[2] } } : null;
         }).filter(Boolean) : [{ text: '' }]);
         return { role: m.role === 'assistant' ? 'model' : 'user', parts };
       });
       const payload = {
-        system_instruction: { parts: [{ text: system }] },
+        systemInstruction: { parts: [{ text: system }] },
         contents,
-        generation_config: { temperature: skill.temp, max_output_tokens: Math.max(1500, Math.round(maxOutput * Math.max(sc, .4))) }
+        generationConfig: { temperature: skill.temp, maxOutputTokens: Math.max(1500, Math.round(maxOutput * Math.max(sc, .4))) }
       };
-      if (useSearch && !images.length && !hasFiles) payload.tools = [{ google_search: {} }];
+      if (useSearch && !images.length && !hasFiles) payload.tools = [{ googleSearch: {} }];
       let gr;
       try {
         gr = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':streamGenerateContent?alt=sse&key=' + encodeURIComponent(geminiKey), {
@@ -159,16 +159,16 @@ module.exports = async (req, res) => {
             const event = JSON.parse(data);
             const parts = event.candidates && event.candidates[0] && event.candidates[0].content && event.candidates[0].content.parts || [];
             for (const part of parts) if (part && typeof part.text === 'string' && !part.thought) {
-              res.write('data: ' + JSON.stringify({ choices: [{ delta: { content: part.text } }] }) + '\\n\\n');
+              res.write('data: ' + JSON.stringify({ choices: [{ delta: { content: part.text } }] }) + '\n\n');
             }
           } catch (_) {}
         };
         for await (const chunk of gr.body) {
           buffer += decoder.decode(chunk, { stream: true });
-          let pos; while ((pos = buffer.indexOf('\\n')) >= 0) { emit(buffer.slice(0, pos)); buffer = buffer.slice(pos + 1); }
+          let pos; while ((pos = buffer.indexOf('\n')) >= 0) { emit(buffer.slice(0, pos)); buffer = buffer.slice(pos + 1); }
         }
         buffer += decoder.decode(); if (buffer.trim()) emit(buffer);
-        res.write('data: [DONE]\\n\\n'); res.end(); return;
+        res.write('data: [DONE]\n\n'); res.end(); return;
       }
       if (gr && !gr.ok) {
         let detail = ''; try { detail = await gr.text(); } catch (_) {}
@@ -233,6 +233,7 @@ module.exports = async (req, res) => {
     res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
     res.setHeader('Cache-Control', 'no-cache, no-transform');
     res.setHeader('X-Slate-Search', searched ? '1' : '0');
+    res.setHeader('X-Slate-Provider', 'groq');
     for await (const chunk of r.body) res.write(chunk);
     res.end();
   } catch (e) {
