@@ -24,7 +24,7 @@
   const isRow = l => /^\s*\|.+\|\s*$/.test(l);
   function md(t) {
     return OUT.post(esc(OUT.pre(t)).split(/(```[\s\S]*?(?:```|$))/).map(p => {
-      if (p.startsWith('```')) return '<pre><button class="cp" data-cp>Salin</button><button class="cp ed" data-ed data-lang="' + ((p.match(/^```([^\n`]*)/) || [])[1] || '').trim().replace(/[^\w+#.-]/g, '') + '">Editor</button><code>' + p.replace(/^```[^\n`]*\n?/, '').replace(/```$/, '') + '</code></pre>';
+      if (p.startsWith('```')) return '<pre><button class="cp" data-cp>Salin</button><code>' + p.replace(/^```[^\n`]*\n?/, '').replace(/```$/, '') + '</code></pre>';
       const L = p.split('\n'), o = [];
       for (let i = 0; i < L.length; i++) {
         if (isRow(L[i])) {
@@ -73,6 +73,7 @@
   function render() {
     msgs.innerHTML = ''; const m = cur ? cur.m : [];
     view.classList.toggle('fresh', !m.length);
+    if (window.CodePreview) window.CodePreview.restore(m);
     $('#ttl').textContent = cur ? cur.t : '';
     if (!m.length) {
       msgs.innerHTML = '<div class="empty"><div class="eh"><div class="logo"><img src="assets/icon.png?v=8" alt="" class="lg"></div><b class="hi">' + greet() + '</b></div></div>';
@@ -104,8 +105,9 @@
   async function ask() {
     const lastUser = [...cur.m].reverse().find(m => m.r === 'user');
     const codeTask = !!(lastUser && lastUser.code);
-    if (codeTask && window.IDE) { await window.IDE.ready; await window.IDE.open(); }
-    const liveFiles = new Map(); let lastLiveSyncLength = 0, lastLiveSyncAt = 0;
+    if (codeTask) window.CodePreview?.restore(cur.m);
+    else window.CodePreview?.hide();
+    let lastPreviewSyncLength = 0, lastPreviewSyncAt = 0;
     const el = bubble('a', '<div class="think">Sebentar, ya\u2026</div><div class="dots"><span></span><span></span><span></span></div>');
     FX.dots(el); busy = true; document.body.classList.add('busy'); ac = new AbortController(); let out = '', tm = 0, dirty = false;
     const near = () => msgs.scrollHeight - msgs.scrollTop - msgs.clientHeight < 140;
@@ -113,60 +115,11 @@
     const sched = () => { dirty = true; if (!tm) tm = setTimeout(() => requestAnimationFrame(paint), 50); };
     const flush = () => { clearTimeout(tm); paint(); };
     const syncLiveFiles = (source, final) => {
-      if (!codeTask || !window.IDE) return;
-      const re = /\[\[FILE:[ \t]*([^\]\n]+?)[ \t]*\]\][ \t]*\n?([\s\S]*?)(?:\n?[ \t]*\[\[\/FILE\]\]|$)/g;
-      let m;
-      while ((m = re.exec(source))) {
-        const path = m[1].trim(), closed = /\[\[\/FILE\]\]\s*$/.test(m[0]);
-        const content = closed ? m[2] : m[2].replace(/\n?\[\[\/FILE[^\]]*$/, '');
-        const prev = liveFiles.get(path);
-        if (!prev || prev.content !== content || (!prev.done && (closed || final))) {
-          window.IDE.updateLiveFile(path, content, closed || !!final);
-          liveFiles.set(path, { content, done: closed || !!final });
-        }
-      }
-
-      if (!source.includes('[[FILE:')) {
-        const extByLang = { html: 'html', htm: 'html', css: 'css', scss: 'scss', js: 'js', javascript: 'js', jsx: 'jsx', ts: 'ts', typescript: 'ts', tsx: 'tsx', py: 'py', python: 'py', java: 'java', c: 'c', h: 'h', cpp: 'cpp', 'c++': 'cpp', cs: 'cs', 'c#': 'cs', csharp: 'cs', go: 'go', golang: 'go', rs: 'rs', rust: 'rs', php: 'php', rb: 'rb', ruby: 'rb', kt: 'kt', kotlin: 'kt', swift: 'swift', dart: 'dart', scala: 'scala', lua: 'lua', sh: 'sh', bash: 'sh', shell: 'sh', sql: 'sql', json: 'json', yaml: 'yml', yml: 'yml', toml: 'toml', ini: 'ini', md: 'md', markdown: 'md', txt: 'txt' };
-        const fences = /```([^\n`]*)\n([\s\S]*?)(?:```|$)/g;
-        let index = 0, f;
-        while ((f = fences.exec(source))) {
-          const tag = (f[1].trim().split(/\s+/)[0] || '').toLowerCase(), ext = extByLang[tag] || (!tag ? 'js' : null);
-          if (!ext) continue;
-          const stem = ext === 'html' && index === 0 ? 'index' : ext === 'css' && index === 0 ? 'style' : ext === 'js' && index === 0 ? 'script' : 'file-' + (index + 1);
-          const path = stem + '.' + ext, closed = f[0].endsWith('```');
-          const content = closed ? f[2] : f[2].replace(/\n?```[^`]*$/, '');
-          const prev = liveFiles.get(path);
-          if (!prev || prev.content !== content || (!prev.done && (closed || final))) {
-            window.IDE.updateLiveFile(path, content, closed || !!final);
-            liveFiles.set(path, { content, done: closed || !!final });
-          }
-          index++;
-        }
-      }
+      if (!codeTask || !window.CodePreview) return;
+      window.CodePreview.update(source, !!final);
     };
     try {
       const messages = await ATT.pack(cur.m.slice(-20));
-      if (codeTask && window.IDE && window.IDE.getFiles) {
-        const target = [...messages].reverse().find(m => m.role === 'user');
-        const files = window.IDE.getFiles(), active = window.IDE.getActiveFile && window.IDE.getActiveFile();
-        if (target && Object.keys(files).length) {
-          const names = [active, ...Object.keys(files)].filter((n, i, a) => n && a.indexOf(n) === i).slice(0, 8);
-          let remaining = 90000;
-          const projectFiles = [];
-          for (const name of names) {
-            if (!remaining) break;
-            const full = files[name];
-            const cursor = name === active && window.IDE.getCursorOffset ? window.IDE.getCursorOffset() : 0;
-            const start = full.length > remaining && name === active ? Math.max(0, Math.min(full.length - remaining, cursor - Math.floor(remaining / 2))) : 0;
-            const text = full.slice(start, start + remaining); remaining -= text.length;
-            const around = start ? 'cuplikan sekitar kursor, mulai karakter ' + start + '; ' : '';
-            projectFiles.push({ name, kind: 'Teks/Kode', size: full.length, text, note: text.length < full.length ? around + 'isi dipotong untuk menjaga ukuran konteks' : '' });
-          }
-          const attached = Array.isArray(target.files) ? target.files : [];
-          target.files = [...projectFiles.slice(0, 1), ...attached, ...projectFiles.slice(1)].slice(0, 8);
-        }
-      }
       const r = await fetch('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ac.signal,
         body: JSON.stringify({ coding: codeTask, messages, plugin: PLG.pack((lastUser || {}).c) }) });
       if (!r.ok) { let e = ''; try { e = (await r.json()).error; } catch (_) {} throw new Error(e || 'Kode ' + r.status); }
@@ -180,9 +133,8 @@
           if (!ln.startsWith('data:')) continue; const d = ln.slice(5).trim(); if (d === '[DONE]') continue;
           try { const t = JSON.parse(d).choices[0].delta.content; if (t) {
             out += t;
-            const syncEvery = Math.max(2048, Math.ceil(out.length / 64));
-            if (codeTask && out.length - lastLiveSyncLength >= syncEvery && Date.now() - lastLiveSyncAt >= 180) {
-              syncLiveFiles(out, false); lastLiveSyncLength = out.length; lastLiveSyncAt = Date.now();
+            if (codeTask && out.length - lastPreviewSyncLength >= 2048 && Date.now() - lastPreviewSyncAt >= 180) {
+              syncLiveFiles(out, false); lastPreviewSyncLength = out.length; lastPreviewSyncAt = Date.now();
             }
             sched();
           } } catch (_) {}

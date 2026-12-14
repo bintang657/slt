@@ -195,7 +195,7 @@ header{padding:8px 12px 6px}header h1{text-align:center}
   .gph{background-position:0 0}
 }
 
-/* ===== Panel kaca (dipakai Plugins & Code Editor) ===== */
+/* ===== Panel kaca Plugins ===== */
 .skills-layer{position:fixed;inset:0;z-index:70;display:none;align-items:center;justify-content:center;padding:14px;background:rgba(0,0,0,.72);-webkit-backdrop-filter:blur(18px) saturate(1.35);backdrop-filter:blur(18px) saturate(1.35)}
 .skills-layer.open{display:flex}
 .skills-panel{position:relative;display:flex;flex-direction:column;width:min(980px,100%);height:min(820px,calc(100dvh - 28px));min-height:0;overflow:hidden;border-radius:30px;border:1px solid rgba(255,255,255,.2);background:linear-gradient(145deg,rgba(255,255,255,.17),rgba(255,255,255,.045) 44%,rgba(255,255,255,.09)),rgba(26,26,28,.88);box-shadow:var(--rim),0 28px 90px rgba(0,0,0,.8);-webkit-backdrop-filter:blur(26px) saturate(1.5);backdrop-filter:blur(26px) saturate(1.5)}
@@ -217,6 +217,43 @@ header{padding:8px 12px 6px}header h1{text-align:center}
 #nav .srch::before{content:"";position:absolute;left:12px;right:12px;top:-7px;height:1px;background:rgba(255,255,255,.12)}
 #nav .srch svg{width:20px;height:20px;flex:none}#nav .srch input{padding:0;font-size:15px;height:100%}#nav .srch:focus-within{background:rgba(255,255,255,.08)}
 #nav #hl .note{padding:10px 12px;font-size:13px;line-height:1.55}
+
+/* ===== chat + hasil kerja AI ===== */
+#view{justify-content:initial;padding:0;overflow:hidden}
+.workarea{display:flex;flex-direction:column;flex:1;min-height:0;min-width:0}
+.workarea-body{display:flex;flex:1;min-height:0;min-width:0;gap:12px}
+.chatpane{display:flex;flex:1;flex-direction:column;min-width:0;min-height:0;overflow:hidden}
+#view.fresh .chatpane{justify-content:center;padding-bottom:8vh}
+#view.fresh #msgs{flex:none;overflow:visible;padding:0 24px 24px}
+#view.fresh .bar{flex:none}
+#view.fresh #exs{flex:none}
+.preview-panel{display:none;flex:1;flex-direction:column;min-width:0;min-height:0;overflow:hidden;border:1px solid rgba(255,255,255,.13);border-radius:24px;background:linear-gradient(155deg,rgba(255,255,255,.09),rgba(255,255,255,.025) 42%),rgba(13,13,15,.88);box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 20px 55px rgba(0,0,0,.28)}
+.workarea.preview-open .preview-panel{display:flex}
+.preview-toolbar{display:flex;align-items:center;gap:12px;min-height:58px;padding:9px 14px 9px 17px;border-bottom:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.035)}
+.preview-meta{display:flex;align-items:center;gap:11px;flex:1;min-width:0}.preview-meta>div{min-width:0}.preview-meta strong{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:600 13.5px Onest,sans-serif}.preview-meta small{display:block;margin-top:3px;color:var(--mute);font-size:11.5px}
+.preview-mark{display:grid;place-items:center;width:34px;height:34px;flex:none;border-radius:11px;background:rgba(255,255,255,.12);font-size:17px}
+.preview-refresh{width:36px;height:36px;flex:none;border:0;border-radius:50%;background:rgba(255,255,255,.09);color:#fff;font-size:22px;line-height:1;cursor:pointer}.preview-refresh:hover{background:rgba(255,255,255,.18)}
+.preview-canvas{position:relative;flex:1;min-height:0;overflow:hidden;background:#fff}.preview-canvas iframe{display:block;width:100%;height:100%;border:0;background:#fff}.preview-empty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:28px;text-align:center;background:radial-gradient(ellipse at 50% 35%,rgba(255,255,255,.08),transparent 58%),#0b0b0d;color:var(--ink)}.preview-empty[hidden],.preview-canvas iframe[hidden]{display:none}.preview-empty-icon{display:grid;place-items:center;width:56px;height:56px;border:1px solid rgba(255,255,255,.17);border-radius:18px;background:rgba(255,255,255,.08);font:700 24px Sora,sans-serif}.preview-empty h2{font:600 17px Sora,Onest,sans-serif;letter-spacing:-.02em}.preview-empty p{max-width:390px;color:var(--mute);font-size:13px;line-height:1.6}.preview-files{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;max-width:100%;margin-top:4px}.preview-files span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border:1px solid rgba(255,255,255,.1);border-radius:999px;background:rgba(255,255,255,.06);padding:5px 9px;color:var(--mute);font:11px ui-monospace,monospace}
+.mobile-work-tabs{display:none}
+@media(min-width:1100px){.workarea.preview-open .chatpane{flex:0 0 46%}.workarea.preview-open .preview-panel{flex:1}}
+@media(min-width:761px) and (max-width:1099px){.workarea.preview-open .chatpane{flex:0 0 45%}.workarea.preview-open .preview-panel{flex:1}}
+@media(max-width:760px){
+ #view.fresh .chatpane{justify-content:flex-end;padding-bottom:0}
+ #view.fresh #msgs{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;overflow:visible;padding:0 24px}
+ #view.fresh #exs{order:1}
+ #view.fresh .bar{order:2}
+ .workarea.preview-open .mobile-work-tabs{display:flex}
+ .mobile-work-tabs{flex:none;gap:4px;margin:2px 12px 8px;padding:4px;border-radius:999px;background:rgba(255,255,255,.08)}
+ .mobile-work-tabs button{flex:1;min-height:36px;border:0;border-radius:999px;background:transparent;color:var(--mute);font:600 12px Onest,sans-serif}
+ .mobile-work-tabs button.on{background:rgba(255,255,255,.94);color:#111}
+ .workarea-body{position:relative;flex:1;min-height:0;display:flex;gap:0}
+ .chatpane{flex:1}
+ .workarea.preview-open[data-mobile-view="preview"] .chatpane{display:none}
+ .workarea.preview-open[data-mobile-view="chat"] .preview-panel{display:none}
+ .workarea.preview-open[data-mobile-view="preview"] .preview-panel{display:flex;flex:1;border-radius:18px;margin:0 8px 8px}
+ .preview-toolbar{min-height:52px;padding:7px 11px 7px 14px}
+ .preview-canvas{border-radius:0 0 17px 17px}
+}
 </style></head><body>
 <div class="bg"></div><div id="drop">Lepaskan file di sini untuk dilampirkan</div>
 <div id="app">
@@ -225,7 +262,7 @@ header{padding:8px 12px 6px}header h1{text-align:center}
 <label class="srch"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg><input id="hq" placeholder="Cari riwayat…" aria-label="Cari riwayat" autocomplete="off"></label>
 <div id="hl"></div></nav>
 <main><header><button class="ic mic hb1" id="hbtn" aria-label="Buka riwayat (Alt H)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></svg></button><h1 id="ttl"></h1><button class="ic mic hb2" id="clr" aria-label="Chat baru (Alt N)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button></header>
-<div id="view" style="display:flex;flex-direction:column;flex:1;min-height:0" class="fresh"><div id="msgs"></div><div class="bar"><div class="cbox"><div class="att" id="att"></div><div class="in"><textarea id="q" rows="1" placeholder="Tulis pesan atau lampirkan file…"></textarea></div><div class="tb"><button class="ic mic" id="clip" aria-label="Lampirkan file"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg></button><input type="file" id="fi" multiple hidden><button class="ic btn p" id="go" aria-label="Kirim"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 7-7 7 7"></path><path d="M12 19V5"></path></svg></button></div></div><p class="dis">Bisa saja aku salah. Cek lagi info penting, ya.</p></div><div class="chips" id="exs"><button class="chip">Debug error JavaScript</button><button class="chip">Review kode saya</button><button class="chip">Buat API sederhana dengan Node.js</button></div></div></main></div>
+<div id="view" class="fresh"><div class="workarea" id="workarea"><div class="mobile-work-tabs" role="tablist" aria-label="Tampilan"><button id="mobile-chat-tab" class="on" role="tab" aria-selected="true">Chat</button><button id="mobile-preview-tab" role="tab" aria-selected="false">Pratinjau</button></div><div class="workarea-body"><section class="chatpane" id="chatpane"><div id="msgs"></div><div class="bar"><div class="cbox"><div class="att" id="att"></div><div class="in"><textarea id="q" rows="1" placeholder="Tulis pesan atau lampirkan file…"></textarea></div><div class="tb"><button class="ic mic" id="clip" aria-label="Lampirkan file"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg></button><input type="file" id="fi" multiple hidden><button class="ic btn p" id="go" aria-label="Kirim"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 7-7 7 7"></path><path d="M12 19V5"></path></svg></button></div></div><p class="dis">Bisa saja aku salah. Cek lagi info penting, ya.</p></div><div class="chips" id="exs"><button class="chip">Debug error JavaScript</button><button class="chip">Review kode saya</button><button class="chip">Buat API sederhana dengan Node.js</button></div></section><aside class="preview-panel" id="preview-panel" aria-label="Pratinjau hasil" aria-hidden="true"><div class="preview-toolbar"><div class="preview-meta"><span class="preview-mark">✦</span><div><strong id="preview-title">Hasil proyek</strong><small id="preview-status">Pratinjau langsung</small></div></div><button class="preview-refresh" id="preview-refresh" type="button" aria-label="Muat ulang pratinjau" title="Muat ulang pratinjau">↻</button></div><div class="preview-canvas"><iframe id="result-frame" title="Pratinjau hasil buatan AI" sandbox="allow-scripts allow-forms allow-modals" referrerpolicy="no-referrer" hidden></iframe><div class="preview-empty" id="preview-empty"><div class="preview-empty-icon">✦</div><h2>Hasil buatan AI tampil di sini</h2><p>Pratinjau akan diperbarui otomatis saat kode dibuat.</p></div></div></aside></div></div></div></main></div>
 <div id="scrim"></div>
 <div id="toast"></div>
 
@@ -233,4 +270,4 @@ header{padding:8px 12px 6px}header h1{text-align:center}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
 <script>window.gsap||document.write('<script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"><\/script>')</script>
 <script>window.gsap||document.write('<script src="https://unpkg.com/gsap@3.12.5/dist/gsap.min.js"><\/script>')</script>
-<script src="dialog.js"></script><script src="fx.js"></script><script src="files.js"></script><script src="outfile.js"></script><script src="plugins.js"></script><script src="app.js"></script><script src="lib/project.js"></script><script src="ide.js"></script><script src="notice.js"></script></body></html>
+<script src="dialog.js"></script><script src="fx.js"></script><script src="files.js"></script><script src="outfile.js"></script><script src="plugins.js"></script><script src="lib/preview-core.js"></script><script src="preview.js"></script><script src="app.js"></script><script src="notice.js"></script></body></html>
