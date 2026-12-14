@@ -25,6 +25,9 @@ assert.match(html, /lib\/preview-core\.js"><\/script><script src="preview\.js"><
 assert.match(html, /sandbox="allow-scripts allow-forms allow-modals"/);
 assert.match(api, /MODE AI CODER PROFESIONAL/);
 assert.match(api, /horizontal scroll pada layar sekitar 360–390 px/);
+assert.match(api, /URL gambar contoh\/placeholder/);
+assert.match(api, /nama fiktif generik seperti “John Doe”/);
+assert.match(api, /lakukan self-review eksplisit/);
 assert.match(api, /Jangan menyuruh pengguna menyalin kode manual/);
 assert.match(api, /reasoning_effort: coding \? 'high' : skill\.effort/);
 assert.match(api, /GROQ_CODING_MODEL \|\| 'openai\/gpt-oss-120b'/, 'coding tasks select the stronger model by default');
