@@ -15,7 +15,11 @@ assert.equal(isCodeTask('Buatkan website untuk toko'), true, 'website requests o
 assert.equal(isCodeTask('Tolong coding fitur login'), true, 'coding requests open a live result preview');
 assert.equal(isCodeTask('Fix bug di script.js'), true, 'code fixes open a live result preview');
 assert.equal(isCodeTask('Jelaskan kode ini'), false, 'ordinary code questions do not switch to preview mode');
-assert.match(app, /window\.CodePreview\?\.restore\(cur\.m\)/, 'coding requests restore the related preview');
+assert.match(app, /if \(codeTask\) window\.CodePreview\?\.restore\(chat\.m\)/, 'coding requests restore the related preview');
+assert.match(app, /if \(busy\) \{ toast\('AI masih mengerjakan pesan ini\./, 'starting a new chat cannot discard an in-flight result');
+assert.match(app, /if \(busy\) \{ if \(text\) toast\('Pesan belum dikirim:/, 'a second prompt is not silently discarded while busy');
+assert.match(app, /if \(out\) \{ chat\.m\.push\(\{ r: 'a', c: out \}\)/, 'a completed reply is saved to the chat that started it');
+assert.doesNotMatch(app, /function newChat\(\) \{ if \(ac\) ac\.abort\(\)/, 'starting a new chat never aborts active work');
 assert.match(app, /window\.CodePreview\.update\(source, !!final\)/, 'generated content streams into the preview');
 assert.match(app, /coding: codeTask/, 'coding intent is passed to the API');
 assert.doesNotMatch(app, /window\.IDE|data-ed/, 'the code editor integration is removed');
