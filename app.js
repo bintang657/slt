@@ -273,12 +273,12 @@
     if (micActive && recognition) { recognition.stop(); return; }
     try {
       recognition = new SpeechRecognition(); recognition.lang = 'id-ID'; recognition.interimResults = true; recognition.continuous = true;
-      let finalText = '';
+      let finalText = '', baseText = q.value.trim();
       recognition.onstart = () => { micActive = true; micButton.setAttribute('aria-pressed', 'true'); micButton.title = 'Hentikan dikte suara'; micStatus.classList.add('on'); };
       recognition.onresult = e => {
         let interim = '';
         for (let i = e.resultIndex; i < e.results.length; i++) { const part = e.results[i][0].transcript; if (e.results[i].isFinal) finalText += part + ' '; else interim += part; }
-        const before = q.value.trim(); q.value = [before, finalText.trim(), interim.trim()].filter(Boolean).join(' '); q.oninput();
+        q.value = [baseText, finalText.trim(), interim.trim()].filter(Boolean).join(' '); q.oninput();
       };
       recognition.onerror = e => { if (e.error !== 'no-speech' && e.error !== 'aborted') toast('Mikrofon tidak dapat digunakan: ' + e.error); };
       recognition.onend = () => { micActive = false; micButton.setAttribute('aria-pressed', 'false'); micButton.title = 'Dikte suara'; micStatus.classList.remove('on'); recognition = null; q.focus(); };
