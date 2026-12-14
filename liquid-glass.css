@@ -339,3 +339,90 @@ html,body{background:#edf1f7!important}
   .workarea{background:linear-gradient(135deg,rgba(255,255,255,.62),rgba(232,240,251,.34))!important}
   .cbox{background:linear-gradient(135deg,rgba(255,255,255,.82),rgba(231,239,251,.55))!important}
 }
+
+
+/* ===== Premium Liquid Glass v2: depth, refraction, and crisp specular edges ===== */
+:root{
+  --lg-ink:#202a3b;
+  --lg-line:rgba(255,255,255,.92);
+  --lg-blue-edge:rgba(127,157,204,.32);
+  --lg-shadow:0 22px 60px rgba(38,58,91,.18),0 5px 16px rgba(44,65,101,.08),inset 0 1.5px 0 rgba(255,255,255,.98),inset 0 -1px 0 rgba(111,143,191,.16);
+}
+html,body{background:#e8edf6!important}
+.bg{
+  background:
+    radial-gradient(ellipse at 14% 18%,rgba(147,180,235,.52),transparent 34%),
+    radial-gradient(ellipse at 88% 24%,rgba(196,214,245,.62),transparent 36%),
+    radial-gradient(ellipse at 50% 100%,rgba(177,199,235,.42),transparent 48%),
+    linear-gradient(135deg,#e9eff9 0%,#f5f7fc 48%,#e6edf8 100%)!important;
+}
+#app{isolation:isolate}
+#nav,.workarea,.cbox,.preview-panel,.settings-panel,.skills-panel{
+  position:relative!important;
+  -webkit-backdrop-filter:blur(28px) saturate(1.55)!important;
+  backdrop-filter:blur(28px) saturate(1.55)!important;
+  box-shadow:var(--lg-shadow)!important;
+}
+#nav{
+  background:linear-gradient(132deg,rgba(255,255,255,.66) 0%,rgba(255,255,255,.28) 42%,rgba(204,220,244,.36) 100%)!important;
+  border:1px solid var(--lg-line)!important;
+  outline:1px solid rgba(119,151,199,.10);
+}
+.workarea{
+  background:linear-gradient(145deg,rgba(255,255,255,.58),rgba(255,255,255,.22) 48%,rgba(208,224,247,.28))!important;
+  border:1px solid rgba(255,255,255,.94)!important;
+  outline:1px solid rgba(117,150,198,.10);
+}
+.cbox{
+  background:linear-gradient(145deg,rgba(255,255,255,.72),rgba(255,255,255,.34) 48%,rgba(204,221,246,.38))!important;
+  border:1px solid rgba(255,255,255,.98)!important;
+  box-shadow:0 20px 48px rgba(39,60,96,.2),inset 0 1.5px 0 #fff,inset 0 -1px 0 rgba(112,145,194,.2)!important;
+}
+.m{
+  background:linear-gradient(140deg,rgba(255,255,255,.72),rgba(255,255,255,.34) 58%,rgba(207,222,245,.36))!important;
+  border:1px solid rgba(255,255,255,.96)!important;
+  box-shadow:0 12px 30px rgba(43,64,100,.13),inset 0 1px 0 #fff,inset 0 -1px 0 rgba(115,146,190,.16)!important;
+  -webkit-backdrop-filter:blur(18px) saturate(1.5)!important;
+  backdrop-filter:blur(18px) saturate(1.5)!important;
+}
+.m.u{background:linear-gradient(140deg,rgba(255,255,255,.78),rgba(216,230,250,.46) 70%)!important}
+.chip,#exs .chip,.tb .ic,.ic,#hbtn,#clr,.settings-close,.cp,.acts button,.ofb,.preview-refresh{
+  background:linear-gradient(145deg,rgba(255,255,255,.82),rgba(229,238,251,.46))!important;
+  border:1px solid rgba(255,255,255,.96)!important;
+  box-shadow:0 7px 18px rgba(45,65,100,.11),inset 0 1px 0 #fff,inset 0 -1px 0 rgba(114,145,191,.14)!important;
+}
+.preview-panel,.settings-panel,.skills-panel{
+  background:linear-gradient(145deg,rgba(255,255,255,.76),rgba(237,244,253,.48) 58%,rgba(209,224,247,.42))!important;
+  border:1px solid rgba(255,255,255,.96)!important;
+}
+.settings-layer,.skills-layer{background:rgba(40,57,83,.30)!important;backdrop-filter:blur(12px)!important;-webkit-backdrop-filter:blur(12px)!important}
+.settings-panel,.skills-panel{backdrop-filter:blur(30px) saturate(1.6)!important;-webkit-backdrop-filter:blur(30px) saturate(1.6)!important}
+#nav .srch,.prof,.settings-select{
+  background:linear-gradient(135deg,rgba(255,255,255,.76),rgba(225,235,249,.48))!important;
+  border:1px solid rgba(255,255,255,.94)!important;
+  box-shadow:inset 0 1px 0 #fff,0 5px 14px rgba(46,66,101,.07)!important;
+}
+#go.ic.btn.p,#go{box-shadow:0 9px 22px rgba(55,83,132,.3),inset 0 1px 0 rgba(255,255,255,.48)!important}
+@media(max-width:760px){
+  #nav{
+    background:linear-gradient(145deg,rgba(255,255,255,.72),rgba(231,239,251,.48) 62%,rgba(203,220,245,.46))!important;
+    backdrop-filter:blur(32px) saturate(1.65)!important;-webkit-backdrop-filter:blur(32px) saturate(1.65)!important;
+    box-shadow:0 24px 70px rgba(34,53,86,.24),inset 0 1.5px 0 #fff,inset 0 -1px 0 rgba(100,133,184,.2)!important;
+  }
+  .workarea{background:linear-gradient(145deg,rgba(255,255,255,.52),rgba(224,235,250,.26))!important}
+}
+/* Subtle moving reflection, not a permanent full-screen animation. */
+@keyframes lg-reflection{
+  0%,100%{background-position:0% 0%,100% 100%,0 0}
+  50%{background-position:18% 0%,82% 100%,0 0}
+}
+#nav,.workarea,.cbox,.settings-panel,.skills-panel{
+  background-size:180% 180%,180% 180%,auto!important;
+  animation:lg-reflection 16s ease-in-out infinite!important;
+}
+@media(prefers-reduced-motion:reduce){
+  #nav,.workarea,.cbox,.settings-panel,.skills-panel{animation:none!important}
+}
+@media(prefers-reduced-transparency:reduce){
+  #nav,.workarea,.cbox,.settings-panel,.skills-panel{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;background-color:rgba(245,248,253,.96)!important}
+}
