@@ -5,7 +5,10 @@
   const OUT = window.OUT || { pre: t => t, post: h => h, strip: t => t }; // outfile.js opsional (kartu unduh file)
   const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
   const q = $('#q'), msgs = $('#msgs'), view = $('#view');
-  const KEY = 'slate:v2';
+  const KEY = 'slate:v2', SETTINGS_KEY = 'slate:settings:v1';
+  let userSettings = { allowWebSearch: true, responseStyle: 'balanced' };
+  try { const s = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}'); userSettings = { allowWebSearch: s.allowWebSearch !== false, responseStyle: ['concise', 'balanced', 'detailed'].includes(s.responseStyle) ? s.responseStyle : 'balanced' }; } catch (_) {}
+  const saveSettings = () => { try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(userSettings)); } catch (_) {} };
   let chats = [], cur = null, ac = null, busy = false;
   try { localStorage.removeItem('slate:mode'); } catch (_) {}
   try { chats = JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (e) { chats = []; }
@@ -108,7 +111,7 @@
   function nav(open) { if (innerWidth <= 760) document.body.classList.toggle('nav-open', open); else document.body.classList.toggle('nosb', !open); }
   function newChat() {
     if (busy) { toast('AI masih mengerjakan pesan ini. Hasilnya tetap di chat; tunggu sampai selesai sebelum memulai chat baru.'); return; }
-    ATT.clear(); if (cur && !cur.m.length) { chats = chats.filter(c => c !== cur); save(); } cur = null; q.value = ''; render(); nav(false);
+    ATT.clear(); if (cur && !cur.m.length) { chats = chats.filter(c => c !== cur); save(); } cur = null; q.value = ''; $('#web-search').checked = false; render(); nav(false);
   }
 
   async function ask() {
@@ -129,25 +132,46 @@
     };
     try {
       const messages = await ATT.pack(chat.m.slice(-20));
-      const r = await fetch('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ac.signal,
-        body: JSON.stringify({ coding: codeTask, messages, plugin: PLG.pack((lastUser || {}).c) }) });
-      if (!r.ok) { let e = ''; try { e = (await r.json()).error; } catch (_) {} throw new Error(e || 'Kode ' + r.status); }
-      if (r.headers.get('x-slate-search') === '1') { const th = el.querySelector('.think'); if (th) th.textContent = 'Sedang mencari di web…'; }
-      const rd = r.body.getReader(), dc = new TextDecoder(); let buf = '';
-      for (;;) {
-        const { done, value } = await rd.read(); if (done) break;
-        buf += dc.decode(value, { stream: true }); let i;
-        while ((i = buf.indexOf('\n')) >= 0) {
-          const ln = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
-          if (!ln.startsWith('data:')) continue; const d = ln.slice(5).trim(); if (d === '[DONE]') continue;
-          try { const t = JSON.parse(d).choices[0].delta.content; if (t) {
+      const webSearchRequested = !!(lastUser && lastUser.webSearch && userSettings.allowWebSearch);
+      const searchAttempts = webSearchRequested ? [true, false] : [false];
+      for (let attempt = 0; attempt < searchAttempts.length; attempt++) {
+        const useWeb = searchAttempts[attempt];
+        let r;
+        try {
+          r = await fetch('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ac.signal,
+            body: JSON.stringify({ coding: codeTask, webSearch: useWeb, responseStyle: lastUser.responseStyle || 'balanced', messages, plugin: PLG.pack((lastUser || {}).c) }) });
+        } catch (e) {
+          if (useWeb && !ac.signal.aborted) { toast('Pencarian web gagal; mencoba jawaban langsung…'); continue; }
+          throw e;
+        }
+        if (!r.ok) {
+          let e = ''; try { e = (await r.json()).error; } catch (_) {}
+          if (useWeb) { toast('Pencarian web gagal; mencoba jawaban langsung…'); continue; }
+          throw new Error(e || 'Kode ' + r.status);
+        }
+        if (r.headers.get('x-slate-search') === '1') { const th = el.querySelector('.think'); if (th) th.textContent = 'Sedang mencari di web…'; }
+        else if (attempt > 0) { const th = el.querySelector('.think'); if (th) th.textContent = 'Pencarian tidak menghasilkan jawaban; menjawab tanpa web…'; }
+        const rd = r.body.getReader(), dc = new TextDecoder(); let buf = '';
+        const line = ln => {
+          ln = ln.trim(); if (!ln.startsWith('data:')) return;
+          const d = ln.slice(5).trim(); if (!d || d === '[DONE]') return;
+          try { const t = JSON.parse(d).choices?.[0]?.delta?.content; if (t) {
             out += t;
             if (codeTask && out.length - lastPreviewSyncLength >= 2048 && Date.now() - lastPreviewSyncAt >= 180) {
               syncLiveFiles(out, false); lastPreviewSyncLength = out.length; lastPreviewSyncAt = Date.now();
             }
             sched();
           } } catch (_) {}
+        };
+        for (;;) {
+          const { done, value } = await rd.read(); if (done) break;
+          buf += dc.decode(value, { stream: true }); let i;
+          while ((i = buf.indexOf('\n')) >= 0) { line(buf.slice(0, i)); buf = buf.slice(i + 1); }
         }
+        buf += dc.decode(); if (buf.trim()) line(buf);
+        if (out) break;
+        if (!useWeb) break;
+        toast('Pencarian tidak menghasilkan jawaban; mencoba jawaban langsung…');
       }
       syncLiveFiles(out, true);
       flush();
@@ -178,7 +202,10 @@
     msgs.querySelector('.empty')?.remove(); $('#exs').innerHTML = ''; $('#ttl').textContent = cur.t;
     $$('.acts [data-last]').forEach(b => b.remove());
     const codeTask = isCodingTask(text + ' ' + files.map(f => f.name || '').join(' '));
-    const um = { r: 'user', c: text }; if (files.length) um.f = files; if (codeTask) um.code = true; cur.m.push(um); save(); bubble('user', ATT.fl(files) + esc(text)); q.value = ''; q.style.height = ''; FX.send(); list();
+    const um = { r: 'user', c: text, responseStyle: userSettings.responseStyle };
+    if (files.length) um.f = files; if (codeTask) um.code = true;
+    if (userSettings.allowWebSearch && $('#web-search').checked) um.webSearch = true;
+    cur.m.push(um); save(); bubble('user', ATT.fl(files) + esc(text)); q.value = ''; q.style.height = ''; $('#web-search').checked = false; FX.send(); list();
     ask();
   }
 
@@ -224,6 +251,16 @@
     const text = cur.t + '\n\n' + cur.m.map(x => (x.r === 'user' ? 'Saya: ' : 'Slate: ') + (x.f && x.f.length ? '[' + x.f.map(f => f.name).join(', ') + '] ' : '') + x.c).join('\n\n');
     if (navigator.share) navigator.share({ title: cur.t, text }).catch(() => {}); else copy(text).then(() => toast('Percakapan tersalin'));
   }
+  const settingsLayer = $('#settings-layer'), searchAllowed = $('#setting-web-allowed'), styleSelect = $('#setting-style'), webToggle = $('#web-search');
+  const syncSettings = () => { searchAllowed.checked = userSettings.allowWebSearch; styleSelect.value = userSettings.responseStyle; webToggle.disabled = !userSettings.allowWebSearch; if (webToggle.disabled) webToggle.checked = false; };
+  const closeSettings = () => { settingsLayer.classList.remove('open'); settingsLayer.hidden = true; };
+  $('#settings-nav').onclick = () => { nav(false); syncSettings(); settingsLayer.hidden = false; settingsLayer.classList.add('open'); $('#settings-close').focus(); };
+  $('#settings-close').onclick = closeSettings;
+  settingsLayer.onclick = e => { if (e.target === settingsLayer) closeSettings(); };
+  searchAllowed.onchange = () => { userSettings.allowWebSearch = searchAllowed.checked; if (!userSettings.allowWebSearch) webToggle.checked = false; saveSettings(); syncSettings(); };
+  styleSelect.onchange = () => { userSettings.responseStyle = ['concise', 'balanced', 'detailed'].includes(styleSelect.value) ? styleSelect.value : 'balanced'; saveSettings(); };
+  addEventListener('keydown', e => { if (e.key === 'Escape' && !settingsLayer.hidden) closeSettings(); });
+  syncSettings();
   q.oninput = () => { q.style.height = 'auto'; q.style.height = Math.min(q.scrollHeight, 220) + 'px'; if (busy) { $('#go').setAttribute('aria-label', q.value.trim() ? 'Pesan belum dikirim' : 'Hentikan proses AI'); $('#go').title = q.value.trim() ? 'Pesan tetap di kolom; kirim ulang setelah AI selesai' : 'Hentikan proses AI'; } };
   q.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && innerWidth > 760) { e.preventDefault(); send(q.value); } };
   $('#go').onclick = () => { if (!busy) return send(q.value); if (q.value.trim()) return send(q.value); if (ac) { ac.abort(); toast('Menghentikan proses…'); } };
