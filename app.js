@@ -112,7 +112,7 @@
   function nav(open) { if (innerWidth <= 760) document.body.classList.toggle('nav-open', open); else document.body.classList.toggle('nosb', !open); }
   function newChat() {
     if (busy) { toast('AI masih mengerjakan pesan ini. Hasilnya tetap di chat; tunggu sampai selesai sebelum memulai chat baru.'); return; }
-    ATT.clear(); if (cur && !cur.m.length) { chats = chats.filter(c => c !== cur); save(); } cur = null; q.value = ''; $('#web-search').checked = false; render(); nav(false);
+    ATT.clear(); if (cur && !cur.m.length) { chats = chats.filter(c => c !== cur); save(); } cur = null; q.value = ''; render(); nav(false);
   }
 
   async function ask() {
@@ -205,8 +205,8 @@
     const codeTask = isCodingTask(text + ' ' + files.map(f => f.name || '').join(' '));
     const um = { r: 'user', c: text, responseStyle: userSettings.responseStyle, assistantMode: userSettings.assistantMode };
     if (files.length) um.f = files; if (codeTask) um.code = true;
-    if (userSettings.allowWebSearch && $('#web-search').checked) um.webSearch = true;
-    cur.m.push(um); save(); bubble('user', ATT.fl(files) + esc(text)); q.value = ''; q.style.height = ''; $('#web-search').checked = false; FX.send(); list();
+    if (userSettings.allowWebSearch) um.webSearch = true;
+    cur.m.push(um); save(); bubble('user', ATT.fl(files) + esc(text)); q.value = ''; q.style.height = ''; FX.send(); list();
     ask();
   }
 
@@ -252,17 +252,39 @@
     const text = cur.t + '\n\n' + cur.m.map(x => (x.r === 'user' ? 'Saya: ' : 'Slate: ') + (x.f && x.f.length ? '[' + x.f.map(f => f.name).join(', ') + '] ' : '') + x.c).join('\n\n');
     if (navigator.share) navigator.share({ title: cur.t, text }).catch(() => {}); else copy(text).then(() => toast('Percakapan tersalin'));
   }
-  const settingsLayer = $('#settings-layer'), searchAllowed = $('#setting-web-allowed'), styleSelect = $('#setting-style'), modeSelect = $('#setting-mode'), webToggle = $('#web-search');
-  const syncSettings = () => { searchAllowed.checked = userSettings.allowWebSearch; styleSelect.value = userSettings.responseStyle; modeSelect.value = userSettings.assistantMode; webToggle.disabled = !userSettings.allowWebSearch; if (webToggle.disabled) webToggle.checked = false; };
+  const settingsLayer = $('#settings-layer'), searchAllowed = $('#setting-web-allowed'), styleSelect = $('#setting-style'), modeSelect = $('#setting-mode');
+  const syncSettings = () => { searchAllowed.checked = userSettings.allowWebSearch; styleSelect.value = userSettings.responseStyle; modeSelect.value = userSettings.assistantMode; };
   const closeSettings = () => { settingsLayer.classList.remove('open'); settingsLayer.hidden = true; };
   $('#settings-nav').onclick = () => { nav(false); syncSettings(); settingsLayer.hidden = false; settingsLayer.classList.add('open'); $('#settings-close').focus(); };
   $('#settings-close').onclick = closeSettings;
   settingsLayer.onclick = e => { if (e.target === settingsLayer) closeSettings(); };
-  searchAllowed.onchange = () => { userSettings.allowWebSearch = searchAllowed.checked; if (!userSettings.allowWebSearch) webToggle.checked = false; saveSettings(); syncSettings(); };
+  searchAllowed.onchange = () => { userSettings.allowWebSearch = searchAllowed.checked; saveSettings(); syncSettings(); };
   styleSelect.onchange = () => { userSettings.responseStyle = ['concise', 'balanced', 'detailed'].includes(styleSelect.value) ? styleSelect.value : 'balanced'; saveSettings(); };
   modeSelect.onchange = () => { userSettings.assistantMode = ['auto', 'writing', 'learning', 'analysis', 'brainstorm', 'research', 'planning'].includes(modeSelect.value) ? modeSelect.value : 'auto'; saveSettings(); };
   addEventListener('keydown', e => { if (e.key === 'Escape' && !settingsLayer.hidden) closeSettings(); });
   syncSettings();
+  // Dikte suara memakai Web Speech API bila tersedia di browser.
+  const micButton = $('#mic'), micStatus = $('#mic-status');
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  let recognition = null, micActive = false;
+  if (!SpeechRecognition) micButton.title = 'Dikte suara tidak didukung browser ini';
+  micButton.onclick = () => {
+    if (!SpeechRecognition) { toast('Browser ini belum mendukung dikte suara. Coba Chrome terbaru.'); return; }
+    if (micActive && recognition) { recognition.stop(); return; }
+    try {
+      recognition = new SpeechRecognition(); recognition.lang = 'id-ID'; recognition.interimResults = true; recognition.continuous = true;
+      let finalText = '', baseText = q.value.trim();
+      recognition.onstart = () => { micActive = true; micButton.setAttribute('aria-pressed', 'true'); micButton.title = 'Hentikan dikte suara'; micStatus.classList.add('on'); };
+      recognition.onresult = e => {
+        let interim = '';
+        for (let i = e.resultIndex; i < e.results.length; i++) { const part = e.results[i][0].transcript; if (e.results[i].isFinal) finalText += part + ' '; else interim += part; }
+        q.value = [baseText, finalText.trim(), interim.trim()].filter(Boolean).join(' '); q.oninput();
+      };
+      recognition.onerror = e => { if (e.error !== 'no-speech' && e.error !== 'aborted') toast('Mikrofon tidak dapat digunakan: ' + e.error); };
+      recognition.onend = () => { micActive = false; micButton.setAttribute('aria-pressed', 'false'); micButton.title = 'Dikte suara'; micStatus.classList.remove('on'); recognition = null; q.focus(); };
+      recognition.start();
+    } catch (_) { toast('Tidak dapat memulai mikrofon. Periksa izin mikrofon browser.'); }
+  };
   q.oninput = () => { q.style.height = 'auto'; q.style.height = Math.min(q.scrollHeight, 220) + 'px'; if (busy) { $('#go').setAttribute('aria-label', q.value.trim() ? 'Pesan belum dikirim' : 'Hentikan proses AI'); $('#go').title = q.value.trim() ? 'Pesan tetap di kolom; kirim ulang setelah AI selesai' : 'Hentikan proses AI'; } };
   q.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && innerWidth > 760) { e.preventDefault(); send(q.value); } };
   $('#go').onclick = () => { if (!busy) return send(q.value); if (q.value.trim()) return send(q.value); if (ac) { ac.abort(); toast('Menghentikan proses…'); } };
