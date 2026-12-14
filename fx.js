@@ -4,7 +4,20 @@
 (function () {
   const g = window.gsap;
   const NOOP = { boot() {}, empty() {}, bubble() {}, dots() {}, list() {}, send() {}, pulse() {} };
-  if (!g) { document.documentElement.classList.add('nogsap'); window.FX = NOOP; return; }
+  const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const compactScreen = window.matchMedia && window.matchMedia('(max-width: 760px)').matches;
+  const saveData = !!(navigator.connection && navigator.connection.saveData);
+  const lowMemory = Number(navigator.deviceMemory || 0) > 0 && Number(navigator.deviceMemory) <= 4;
+  const lowCore = Number(navigator.hardwareConcurrency || 0) > 0 && Number(navigator.hardwareConcurrency) <= 4;
+  if (!g || reducedMotion || compactScreen || saveData || lowMemory || lowCore) {
+    document.documentElement.classList.add('fx-lite');
+    if (!g) document.documentElement.classList.add('nogsap');
+    const style = document.createElement('style');
+    style.textContent = '.fx-lite .bg::before,.fx-lite .bg::after{animation:none!important;filter:none!important}.fx-lite .bg::before,.fx-lite .bg::after{will-change:auto!important}';
+    document.head.appendChild(style);
+    window.FX = NOOP;
+    return;
+  }
 
   const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
   const R = (a, b) => a + Math.random() * (b - a);
