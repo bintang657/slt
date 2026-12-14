@@ -7,7 +7,7 @@
   const q = $('#q'), msgs = $('#msgs'), view = $('#view');
   const KEY = 'slate:v2', SETTINGS_KEY = 'slate:settings:v1';
   let userSettings = { allowWebSearch: true, responseStyle: 'balanced', assistantMode: 'auto' };
-  try { const s = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}'); userSettings = { allowWebSearch: s.allowWebSearch !== false, responseStyle: ['concise', 'balanced', 'detailed'].includes(s.responseStyle) ? s.responseStyle : 'balanced', assistantMode: ['auto', 'writing', 'learning', 'analysis', 'brainstorm'].includes(s.assistantMode) ? s.assistantMode : 'auto' }; } catch (_) {}
+  try { const s = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}'); userSettings = { allowWebSearch: s.allowWebSearch !== false, responseStyle: ['concise', 'balanced', 'detailed'].includes(s.responseStyle) ? s.responseStyle : 'balanced', assistantMode: ['auto', 'writing', 'learning', 'analysis', 'brainstorm', 'research', 'planning'].includes(s.assistantMode) ? s.assistantMode : 'auto' }; } catch (_) {}
   const saveSettings = () => { try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(userSettings)); } catch (_) {} };
   let chats = [], cur = null, ac = null, busy = false;
   try { localStorage.removeItem('slate:mode'); } catch (_) {}
@@ -260,7 +260,7 @@
   settingsLayer.onclick = e => { if (e.target === settingsLayer) closeSettings(); };
   searchAllowed.onchange = () => { userSettings.allowWebSearch = searchAllowed.checked; if (!userSettings.allowWebSearch) webToggle.checked = false; saveSettings(); syncSettings(); };
   styleSelect.onchange = () => { userSettings.responseStyle = ['concise', 'balanced', 'detailed'].includes(styleSelect.value) ? styleSelect.value : 'balanced'; saveSettings(); };
-  modeSelect.onchange = () => { userSettings.assistantMode = ['auto', 'writing', 'learning', 'analysis', 'brainstorm'].includes(modeSelect.value) ? modeSelect.value : 'auto'; saveSettings(); };
+  modeSelect.onchange = () => { userSettings.assistantMode = ['auto', 'writing', 'learning', 'analysis', 'brainstorm', 'research', 'planning'].includes(modeSelect.value) ? modeSelect.value : 'auto'; saveSettings(); };
   addEventListener('keydown', e => { if (e.key === 'Escape' && !settingsLayer.hidden) closeSettings(); });
   syncSettings();
   q.oninput = () => { q.style.height = 'auto'; q.style.height = Math.min(q.scrollHeight, 220) + 'px'; if (busy) { $('#go').setAttribute('aria-label', q.value.trim() ? 'Pesan belum dikirim' : 'Hentikan proses AI'); $('#go').title = q.value.trim() ? 'Pesan tetap di kolom; kirim ulang setelah AI selesai' : 'Hentikan proses AI'; } };
