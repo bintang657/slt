@@ -28,8 +28,12 @@ module.exports = async (req, res) => {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Metode tidak diizinkan' });
   const _mt = (await require('../lib/store').get()).maint;
   if (_mt && _mt.mode === 'on') return res.status(503).json({ error: 'Sedang maintenance. ' + (_mt.msg || 'Coba lagi nanti.') });
+  const providerConfig = await require('../lib/provider-config').get();
   const key = process.env.GROQ_API_KEY;
-  if (!key) return res.status(500).json({ error: 'Slate belum siap menerima pesan. Coba lagi nanti.' });
+  const geminiKey = process.env.GEMINI_API_KEY;
+  const geminiEnabled = providerConfig.gemini && !!geminiKey;
+  const groqEnabled = providerConfig.groq && !!key;
+  if (!geminiEnabled && !groqEnabled) return res.status(503).json({ error: 'Semua provider AI sedang nonaktif atau API key belum dikonfigurasi.' });
 
   const ip = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || 'x';
   const now = Date.now(), arr = (hits.get(ip) || []).filter(t => now - t < 60000);
@@ -107,10 +111,76 @@ module.exports = async (req, res) => {
 
   try {
     const up = new AbortController(); res.on('close', () => up.abort()); // klien berhenti/terputus -> hentikan juga permintaan ke Groq
-    let sc = scale0; // skala yang sedang dipakai (juga mengecilkan max_tokens, karena Groq menghitungnya ke batas token per menit)
+    let sc = scale0; // skala yang sedang dipakai untuk menyesuaikan batas konteks
     const baseMax = skill.max || (skill.effort === 'high' ? 6000 : 4000);
     const codingMax = Math.min(8000, Number(process.env.CODING_MAX_TOKENS) || 6000);
     const maxOutput = coding ? Math.max(baseMax, codingMax) : baseMax;
+
+    // Gemini adalah provider utama. Responsnya diubah ke format SSE OpenAI-compatible
+    // agar parser streaming di app.js tetap kompatibel.
+    if (geminiEnabled) {
+      const model = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+      const contents = msgs.map(m => {
+        const parts = typeof m.content === 'string' ? [{ text: m.content }] : (Array.isArray(m.content) ? m.content.map(p => {
+          if (p && p.type === 'text') return { text: String(p.text || '') };
+          const url = p && p.image_url && p.image_url.url;
+          const match = typeof url === 'string' && url.match(/^data:(image\\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/);
+          return match ? { inline_data: { mime_type: match[1], data: match[2] } } : null;
+        }).filter(Boolean) : [{ text: '' }]);
+        return { role: m.role === 'assistant' ? 'model' : 'user', parts };
+      });
+      const payload = {
+        system_instruction: { parts: [{ text: system }] },
+        contents,
+        generation_config: { temperature: skill.temp, max_output_tokens: Math.max(1500, Math.round(maxOutput * Math.max(sc, .4))) }
+      };
+      if (useSearch && !images.length && !hasFiles) payload.tools = [{ google_search: {} }];
+      let gr;
+      try {
+        gr = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':streamGenerateContent?alt=sse&key=' + encodeURIComponent(geminiKey), {
+          method: 'POST', signal: up.signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
+        });
+      } catch (e) {
+        if (up.signal.aborted) throw e;
+        if (!groqEnabled) return res.status(502).json({ error: 'Gemini tidak dapat dijangkau dan Groq sedang nonaktif.' });
+      }
+      if (gr && gr.ok) {
+        res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+        res.setHeader('Cache-Control', 'no-cache, no-transform');
+        res.setHeader('X-Slate-Search', useSearch && !images.length && !hasFiles ? '1' : '0');
+        res.setHeader('X-Slate-Provider', 'gemini');
+        const decoder = new TextDecoder(); let buffer = '';
+        const emit = line => {
+          const rawLine = line.trim();
+          if (!rawLine.startsWith('data:')) return;
+          const data = rawLine.slice(5).trim();
+          if (!data || data === '[DONE]') return;
+          try {
+            const event = JSON.parse(data);
+            const parts = event.candidates && event.candidates[0] && event.candidates[0].content && event.candidates[0].content.parts || [];
+            for (const part of parts) if (part && typeof part.text === 'string' && !part.thought) {
+              res.write('data: ' + JSON.stringify({ choices: [{ delta: { content: part.text } }] }) + '\\n\\n');
+            }
+          } catch (_) {}
+        };
+        for await (const chunk of gr.body) {
+          buffer += decoder.decode(chunk, { stream: true });
+          let pos; while ((pos = buffer.indexOf('\\n')) >= 0) { emit(buffer.slice(0, pos)); buffer = buffer.slice(pos + 1); }
+        }
+        buffer += decoder.decode(); if (buffer.trim()) emit(buffer);
+        res.write('data: [DONE]\\n\\n'); res.end(); return;
+      }
+      if (gr && !gr.ok) {
+        let detail = ''; try { detail = await gr.text(); } catch (_) {}
+        const limited = gr.status === 429 || gr.status === 503 || /RESOURCE_EXHAUSTED|quota|rate.?limit/i.test(detail);
+        if (!limited || !groqEnabled) {
+          return res.status(502).json({ error: limited ? 'Kuota Gemini sedang habis dan Groq tidak aktif.' : 'Gemini gagal memproses permintaan. Periksa konfigurasi Gemini di Vercel.' });
+        }
+        // Limit/kuota Gemini: lanjut otomatis ke provider cadangan Groq.
+      }
+    }
+
+    if (!groqEnabled) return res.status(503).json({ error: 'Provider Groq nonaktif dan Gemini tidak dapat digunakan.' });
     const call = (extra, model, sys = system) => fetch('https://api.groq.com/openai/v1/chat/completions', {
       method: 'POST', signal: up.signal,
       headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key },
