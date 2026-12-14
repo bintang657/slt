@@ -104,7 +104,7 @@
   async function ask() {
     const lastUser = [...cur.m].reverse().find(m => m.r === 'user');
     const codeTask = !!(lastUser && lastUser.code);
-    if (codeTask && window.IDE) window.IDE.open();
+    if (codeTask && window.IDE) { await window.IDE.ready; await window.IDE.open(); }
     const liveFiles = new Map(); let lastLiveSyncLength = 0, lastLiveSyncAt = 0;
     const el = bubble('a', '<div class="think">Sebentar, ya\u2026</div><div class="dots"><span></span><span></span><span></span></div>');
     FX.dots(el); busy = true; document.body.classList.add('busy'); ac = new AbortController(); let out = '', tm = 0, dirty = false;
@@ -127,11 +127,12 @@
       }
 
       if (!source.includes('[[FILE:')) {
-        const extByLang = { html: 'html', htm: 'html', css: 'css', js: 'js', javascript: 'js', jsx: 'jsx', ts: 'ts', typescript: 'ts', tsx: 'tsx', py: 'py', python: 'py', json: 'json', sql: 'sql', md: 'md' };
+        const extByLang = { html: 'html', htm: 'html', css: 'css', scss: 'scss', js: 'js', javascript: 'js', jsx: 'jsx', ts: 'ts', typescript: 'ts', tsx: 'tsx', py: 'py', python: 'py', java: 'java', c: 'c', h: 'h', cpp: 'cpp', 'c++': 'cpp', cs: 'cs', 'c#': 'cs', csharp: 'cs', go: 'go', golang: 'go', rs: 'rs', rust: 'rs', php: 'php', rb: 'rb', ruby: 'rb', kt: 'kt', kotlin: 'kt', swift: 'swift', dart: 'dart', scala: 'scala', lua: 'lua', sh: 'sh', bash: 'sh', shell: 'sh', sql: 'sql', json: 'json', yaml: 'yml', yml: 'yml', toml: 'toml', ini: 'ini', md: 'md', markdown: 'md', txt: 'txt' };
         const fences = /```([^\n`]*)\n([\s\S]*?)(?:```|$)/g;
         let index = 0, f;
         while ((f = fences.exec(source))) {
-          const tag = (f[1].trim().split(/\s+/)[0] || '').toLowerCase(), ext = extByLang[tag] || 'js';
+          const tag = (f[1].trim().split(/\s+/)[0] || '').toLowerCase(), ext = extByLang[tag] || (!tag ? 'js' : null);
+          if (!ext) continue;
           const stem = ext === 'html' && index === 0 ? 'index' : ext === 'css' && index === 0 ? 'style' : ext === 'js' && index === 0 ? 'script' : 'file-' + (index + 1);
           const path = stem + '.' + ext, closed = f[0].endsWith('```');
           const content = closed ? f[2] : f[2].replace(/\n?```[^`]*$/, '');
@@ -155,10 +156,15 @@
           const projectFiles = [];
           for (const name of names) {
             if (!remaining) break;
-            const full = files[name], text = full.slice(0, remaining); remaining -= text.length;
-            projectFiles.push({ name, kind: 'Teks/Kode', size: full.length, text, note: text.length < full.length ? 'isi dipotong untuk menjaga ukuran konteks' : '' });
+            const full = files[name];
+            const cursor = name === active && window.IDE.getCursorOffset ? window.IDE.getCursorOffset() : 0;
+            const start = full.length > remaining && name === active ? Math.max(0, Math.min(full.length - remaining, cursor - Math.floor(remaining / 2))) : 0;
+            const text = full.slice(start, start + remaining); remaining -= text.length;
+            const around = start ? 'cuplikan sekitar kursor, mulai karakter ' + start + '; ' : '';
+            projectFiles.push({ name, kind: 'Teks/Kode', size: full.length, text, note: text.length < full.length ? around + 'isi dipotong untuk menjaga ukuran konteks' : '' });
           }
-          target.files = [...(Array.isArray(target.files) ? target.files : []), ...projectFiles].slice(0, 8);
+          const attached = Array.isArray(target.files) ? target.files : [];
+          target.files = [...projectFiles.slice(0, 1), ...attached, ...projectFiles.slice(1)].slice(0, 8);
         }
       }
       const r = await fetch('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ac.signal,
@@ -210,7 +216,6 @@
     $$('.acts [data-last]').forEach(b => b.remove());
     const codeTask = isCodingTask(text + ' ' + files.map(f => f.name || '').join(' '));
     const um = { r: 'user', c: text }; if (files.length) um.f = files; if (codeTask) um.code = true; cur.m.push(um); save(); bubble('user', ATT.fl(files) + esc(text)); q.value = ''; q.style.height = ''; FX.send(); list();
-    if (codeTask && window.IDE) window.IDE.open();
     ask();
   }
 
