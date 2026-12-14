@@ -24,7 +24,7 @@
   ATT.toast = toast; OUT.toast = toast;
   const setBusy = value => {
     busy = !!value; document.body.classList.toggle('busy', busy);
-    q.placeholder = busy ? 'AI sedang bekerja — pesan tetap di kolom; kirim lagi setelah selesai' : 'Tulis pesan atau lampirkan file…';
+    q.placeholder = busy ? 'AI sedang menjawab…' : 'Tanyakan apa saja…';
     $('#go').setAttribute('aria-label', busy ? (q.value.trim() ? 'Pesan belum dikirim' : 'Hentikan proses AI') : 'Kirim');
     $('#go').title = busy ? (q.value.trim() ? 'Pesan tetap di kolom; kirim ulang setelah AI selesai' : 'Hentikan proses AI') : 'Kirim pesan';
   };
