@@ -262,6 +262,14 @@ header{padding:8px 12px 6px}header h1{text-align:center}
 .settings-switch{appearance:none;width:44px;height:26px;flex:none;border-radius:99px;background:rgba(255,255,255,.22);position:relative;cursor:pointer;transition:background .2s}.settings-switch::after{content:"";position:absolute;width:20px;height:20px;left:3px;top:3px;border-radius:50%;background:#fff;transition:transform .2s}.settings-switch:checked{background:#fff}.settings-switch:checked::after{background:#111;transform:translateX(18px)}
 .web-opt{display:inline-flex;align-items:center;gap:6px;padding:0 9px;height:32px;border:1px solid rgba(255,255,255,.18);border-radius:999px;background:rgba(255,255,255,.08);color:var(--mute);font:500 11.5px Onest,sans-serif;cursor:pointer;white-space:nowrap}.web-opt:has(input:checked){background:rgba(255,255,255,.92);color:#111}.web-opt input{width:14px;height:14px;margin:0;accent-color:#111}
 @media(max-width:420px){.settings-panel{padding:17px;border-radius:22px}.settings-select{min-width:118px}.web-opt{padding:0 7px;font-size:10.5px}}
+</style><style id="slate-liquid-motion">
+/* Ambient liquid-glass atmosphere: subtle, low-cost and touch-friendly */
+.bg{overflow:hidden;isolation:isolate}
+.bg::before,.bg::after{content:"";position:absolute;inset:-24%;pointer-events:none;border-radius:50%;filter:blur(54px);opacity:.24;will-change:transform}
+.bg::before{background:radial-gradient(ellipse at 28% 34%,rgba(122,154,190,.24),transparent 42%),radial-gradient(ellipse at 72% 66%,rgba(190,205,220,.13),transparent 38%);animation:slate-liquid-drift 26s ease-in-out infinite alternate}
+.bg::after{inset:-34%;opacity:.14;background:radial-gradient(ellipse at 55% 42%,rgba(255,255,255,.17),transparent 36%),radial-gradient(ellipse at 38% 78%,rgba(100,130,160,.16),transparent 40%);animation:slate-liquid-drift 34s ease-in-out infinite alternate-reverse}
+@keyframes slate-liquid-drift{0%{transform:translate3d(-2%,1%,0) scale(.96) rotate(0deg)}50%{transform:translate3d(2%,-1%,0) scale(1.04) rotate(8deg)}100%{transform:translate3d(-1%,-2%,0) scale(1) rotate(-6deg)}}
+@media(prefers-reduced-motion:reduce){.bg::before,.bg::after{animation:none!important}}
 </style></head><body>
 <div class="bg"></div><div id="drop">Lepaskan file di sini untuk dilampirkan</div>
 <div id="app">
